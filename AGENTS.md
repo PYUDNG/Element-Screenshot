@@ -181,7 +181,7 @@ Playwright 的 `page.addInitScript(() => { HTMLCanvasElement.prototype.toBlob = 
 - Greasyfork 繁體中文：`greasyfork/README_zh-TW.md`
 - Greasyfork English：`greasyfork/README_en.md`
 
-Greasyfork 版本不要添加站外安装链接；Greasyfork 图片使用 `PYUDNG/Element-Screenshot` 的 raw 绝对地址；仓库迁移时同步更新。Greasyfork 的本地化说明由平台/同步工具按语言选择对应文件。
+Greasyfork 版本不要添加站外安装链接；Greasyfork 图片使用 `PYUDNG/Element-Screenshot` 的 raw 绝对地址；仓库迁移时同步更新。Greasyfork 的本地化说明由平台/同步工具按语言选择对应文件。截图表格、素材与「大图不压」的约定见 `docs/readme-assets.md`。
 
 ### Greasyfork 构建
 
@@ -447,8 +447,8 @@ Greasyfork 要求非压缩代码，因此用户脚本构建保持 `minify: false
 
 ### 下一步（按顺序）
 
-1. 0.9.0 已发布：上线后确认 Greasyfork 拿到的是 611,562 B 的 `0.9.0`（webhook 偶尔要手动 Sync / Update description）。
-2. 下一个功能或修复从这个 tag 起算，仍然走「`pnpm check` + 真实页面验证 + CHANGELOG/文档同步」。
+1. `v0.9.0` 之后 `main` 已有未发布改动（外观 tab、存储升级器拆包、iframe 文案、README 六图），下个版本按 `0.9.1` 起算。
+2. Greasyfork 拿不到新说明/新图时手动 Sync；发版仍走 `pnpm check` + 真实页面验证 + 文档同步。
 
 ### 关键约束（别踩）
 
@@ -485,6 +485,6 @@ Greasyfork 要求非压缩代码，因此用户脚本构建保持 `minify: false
 - `assets/` 中的 README 截图已提交；后续新增截图时只 stage 本次新增文件。
 - 先看 `git status`，不要把用户的本地实验文件一起提交。
 - 用户会调整 DSH 的 MCP 策略；工具列表可能变化，执行前以本轮实际工具为准。
-- 面向用户的 iframe 文案：简中「框架」、繁中「頁框」（Chrome 用语）、英文 `iframe`，不用「帧」；`tests/messages.test.ts` 守着。内部文档可用「帧」简写。
+- iframe 文案：简中「框架」、繁中「頁框」、英文 `iframe`，不用「帧」；依据与例外见 `docs/wording.md`。内部文档可用「帧」简写。
 - 如果 MCP 工具不可用，先用 `mcp_scope list` 查看可见性；不要猜测工具仍存在。
 - 完成较大任务后，在最终回复中说明：改动、测试结果、真实页面验证、版本/commit/tag、剩余限制。

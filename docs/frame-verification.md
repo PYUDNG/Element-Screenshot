@@ -61,3 +61,14 @@
 - 帧表头色 `#eef2ff` 只出现在 **y 582–618**（582 = 1px border + 581 行占位），`y=100/300/560` 都是占位行的白底。帧图确实被画在「展开后」的盒子上，而不是展开前那个 240px 滚动口的坐标（那样它要么落在占位行上、要么整块落在画布外）。
 - 表头是帧自己的 sticky 元素（帧内还带着 `scrollTo(0, 60)`），它出现在 582 而不是消失，说明这条路径上的 `pinFrameSticky()` 也照常生效。
 - 没验的：打开 `capture.expandNested` 时的**嵌套**展开（卡片 → 滚动框 → 帧）。VM 存储没有写入接口；而「不装 VM、用 stub 的 `localStorage` 改设置」这条路本次没走通（页面上同时有页面注入的实例和 VM 的实例，两个都要抢指针事件，`hidden` 标签页还会让 Vue 的浮层停在旧状态）。机制上和已验路径共用同一段：帧图写回副本里那个 iframe 盒子的 `background-image`，盒子在 `expandForCapture()` 之后才被量、被画，位置由布局决定而不是由记录下来的坐标决定；写回本身由 `capture.test.ts` 的 iframe 合成用例覆盖。
+
+## 2026-11-13（第五轮）：文案徽标，以及 hidden 标签页的限制
+
+这一轮只改文案（`帧内` → `框架` / `頁框` / `iframe`），没动渲染。顺带把自动化里踩到的几个坑钉下来，后续验证会反复遇到：
+
+- **picker 的悬停刷新走 rAF**：`core/picker.ts` 的 `scheduleRefresh()` 用 `requestAnimationFrame` 调 `refresh()`。`hidden` 标签页里 rAF 不跑，所以十字线（`handleMouseMove` 同步更新 cursor）会跟手，但标签和选框一直停在最后一次解析的点上。
+- **`resize` 能强制同步刷新**：`window.dispatchEvent(new Event('resize'))` 走 `handleResize()` → 同步 `refresh()`，普通元素立刻更新（实测 `main` → `div.pick-row`）。但光标落在 iframe 上时 `resolve()` 返回 Promise（`pierceFrame`），hidden 下这条链在 4 秒内没有落定，所以**帧内图层的 `框架` 徽标没能在自动化里出现**；文案改由「真实 i18n 挂载组件」断言（`picker-overlay.test.ts`）。
+- **`page.bringToFront()` 不改变 `visibilityState`**：浏览器窗口本身不在前台时仍是 `hidden`，别指望它救场。
+- **FAB 的点击被 `preventDefault()` 吃掉**：`ui/Fab.vue` 的 `onPointerDown` 会 `preventDefault()` + `setPointerCapture`，`page.mouse.down/up` 不会补出 `click`。开始拾取用 `button.dispatchEvent(new MouseEvent('click', { bubbles: true }))`，或先 focus 再按 `Enter`。
+- **`file://` 导航会被接管的浏览器配置拦掉**（`Navigating to local URL is not allowed`）：想预览本地 HTML，起一个临时静态服务（当时用 `node` 起在 4179），验完杀掉。
+- **GitHub 侧**：一次 push 多个 commit 只在 head 上触发一次 CI；未认证的 Actions API 会 403（rate limit），但 `/actions` 页面 HTML 里带 `"state":{"status":...,"conclusion":...}` 和 commit 链接，可以用正则读状态。
