@@ -33,6 +33,7 @@ import {
   isScrollContainer,
   isSticky,
   kebabCase,
+  parsePx,
   pinSticky,
   restoreStyle,
   scrollportMetrics,
@@ -406,9 +407,67 @@ export function rootPlacementStyle(
   return style
 }
 
+/** Padding and border of a box, plus which box a CSS size addresses. */
+interface BoxModel {
+  /** Border widths alone: `scrollWidth` / `scrollHeight` include padding but not border. */
+  borderX: number
+  borderY: number
+  /** Border box minus content box. */
+  chromeX: number
+  chromeY: number
+  /** True when `width` / `height` address the content box instead of the border box. */
+  contentBox: boolean
+}
+
+function boxModelOf(element: Element): BoxModel {
+  try {
+    const style = native.getComputedStyle(element)
+    const padX = parsePx(style.paddingLeft) + parsePx(style.paddingRight)
+    const padY = parsePx(style.paddingTop) + parsePx(style.paddingBottom)
+    const borderX = parsePx(style.borderLeftWidth) + parsePx(style.borderRightWidth)
+    const borderY = parsePx(style.borderTopWidth) + parsePx(style.borderBottomWidth)
+    return {
+      borderX,
+      borderY,
+      chromeX: padX + borderX,
+      chromeY: padY + borderY,
+      contentBox: style.boxSizing === 'content-box'
+    }
+  } catch {
+    return { borderX: 0, borderY: 0, chromeX: 0, chromeY: 0, contentBox: false }
+  }
+}
+
+/**
+ * The `width` / `height` that produce a `width` × `height` border box.
+ *
+ * Everything the capture reasons about is a border box, but a `content-box`
+ * element adds its padding and border on top of the number in the style sheet.
+ * Writing the border-box number there inflated every padded element by its own
+ * padding: a 586×529 card came out 587 tall and, because expanding clears
+ * `max-width`, also stretched to the parent's content width instead of keeping
+ * the 586 px the picker showed.
+ */
+function cssSizeOf(model: BoxModel, width: number, height: number): { width: number; height: number } {
+  const chromeX = model.contentBox ? model.chromeX : 0
+  const chromeY = model.contentBox ? model.chromeY : 0
+  return {
+    width: Math.max(1, Math.ceil(width - chromeX)),
+    height: Math.max(1, Math.ceil(height - chromeY))
+  }
+}
+
 function expandElement(element: Element, box: TargetBox, doc: Document): void {
   const isRoot = element === doc.documentElement
   const isBody = element === doc.body
+  const model = boxModelOf(element)
+
+  // Measure before clearing `max-*`: an auto width stretches to the parent the
+  // moment `max-width` goes away, and the stretched number would be mistaken for
+  // the size to pin. `scrollWidth` / `scrollHeight` are padding boxes, so the
+  // border has to come back before they can be compared with the target box.
+  const scrollWidth = element.scrollWidth + model.borderX
+  const scrollHeight = element.scrollHeight + model.borderY
 
   setImportant(element, 'overflow', 'visible')
   setImportant(element, 'overflow-x', 'visible')
@@ -417,16 +476,19 @@ function expandElement(element: Element, box: TargetBox, doc: Document): void {
   setImportant(element, 'max-width', 'none')
   setImportant(element, 'scrollbar-width', 'none')
 
-  if (isRoot || isBody) {
+  if (isRoot) {
     setImportant(element, 'height', 'auto')
-    if (isRoot) {
-      setImportant(element, 'width', `${Math.max(1, Math.ceil(box.width))}px`)
-    }
+    // The root keeps the capture surface: a page that merely overflows
+    // horizontally must not be laid out wider than the viewport it was rendered at.
+    setImportant(element, 'width', `${Math.max(1, Math.ceil(box.width))}px`)
+  } else if (isBody) {
+    setImportant(element, 'height', 'auto')
   } else {
-    setImportant(element, 'height', `${Math.max(1, Math.ceil(box.height))}px`)
-    if (element.scrollWidth > element.clientWidth + 1) {
-      setImportant(element, 'width', `${Math.max(1, Math.ceil(box.width))}px`)
-    }
+    // `max-width` / `max-height` are cleared now, so an auto width would stretch
+    // to the parent instead of keeping the size that was picked: pin both axes.
+    const size = cssSizeOf(model, Math.max(box.width, scrollWidth), Math.max(box.height, scrollHeight))
+    setImportant(element, 'height', `${size.height}px`)
+    setImportant(element, 'width', `${size.width}px`)
   }
 
   if (element === doc.documentElement) {
@@ -455,11 +517,12 @@ function fitBoxToLayout(element: Element, box: TargetBox): TargetBox {
   if (width === box.width && height === box.height) return box
 
   if (element !== element.ownerDocument.documentElement) {
+    const size = cssSizeOf(boxModelOf(element), width, height)
     if (height > box.height) {
-      setImportant(element, 'height', `${Math.max(1, Math.ceil(height))}px`)
+      setImportant(element, 'height', `${size.height}px`)
     }
     if (width > box.width) {
-      setImportant(element, 'width', `${Math.max(1, Math.ceil(width))}px`)
+      setImportant(element, 'width', `${size.width}px`)
     }
   }
 

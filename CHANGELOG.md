@@ -43,6 +43,18 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Capturing a `box-sizing: content-box` element no longer inflates it by its own
+  padding and border. Expanding writes an explicit `width` / `height` taken from the
+  border box it measured, but a content-box element adds padding and border on top
+  of that number: a 586×529 card with 28/32 padding came out 587 tall, and because
+  expanding also clears `max-width`, its `auto` width stretched to the parent's
+  content box (1368) instead of staying 586. The pinned size is now converted into
+  the element's own box model, `scrollWidth` / `scrollHeight` (padding boxes) get
+  their border back before they are compared with the target box, and the size is
+  measured before `max-*` is cleared — otherwise the measurement sees the width
+  after it has already stretched. The document root keeps the capture surface
+  width, so a region capture of a page that overflows horizontally is still laid
+  out at the viewport it was rendered at.
 - The picker now previews the capture size of a cross-origin frame. Hovering one
   used to draw only its visible box, because the parent cannot read that frame's
   document and was left with the frame element's own `scrollWidth`; the capture

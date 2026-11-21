@@ -562,6 +562,168 @@ describe('scroll expansion planning', () => {
     expect(result).toMatchObject({ width: 300, height: 400 })
   })
 
+  it('pins a content-box root to the border box the picker showed', async () => {
+    const element = document.createElement('div')
+    document.body.appendChild(element)
+    vi.spyOn(native, 'getBoundingClientRect').mockReturnValue({
+      left: 32,
+      top: 32,
+      width: 586,
+      height: 529,
+      right: 618,
+      bottom: 561,
+      x: 32,
+      y: 32,
+      toJSON: () => ({})
+    } as DOMRect)
+    // A padded `content-box` card: 586×529 border box, 584×527 padding box,
+    // 520×471 content box.
+    setMetrics(element, {
+      scrollWidth: 584,
+      scrollHeight: 527,
+      clientWidth: 584,
+      clientHeight: 527
+    })
+    vi.spyOn(native, 'getComputedStyle').mockReturnValue({
+      borderLeftWidth: '1px',
+      borderRightWidth: '1px',
+      borderTopWidth: '1px',
+      borderBottomWidth: '1px',
+      paddingLeft: '32px',
+      paddingRight: '32px',
+      paddingTop: '28px',
+      paddingBottom: '28px',
+      boxSizing: 'content-box',
+      overflowX: 'visible',
+      overflowY: 'visible'
+    } as CSSStyleDeclaration)
+
+    let pinned = { width: '', height: '' }
+    toBlobMock.mockImplementation(() => {
+      pinned = { width: element.style.width, height: element.style.height }
+      return Promise.resolve(new Blob(['png'], { type: 'image/png' }))
+    })
+
+    const result = await captureElement(element, {
+      expandNested: false,
+      background: { mode: 'color', color: '#ffffff' },
+      pixelRatio: 1,
+      box: { left: 32, top: 32, width: 586, height: 529 }
+    })
+
+    // Writing the border-box numbers straight into the style sheet made the card
+    // 652×587: the padding was added a second time, and clearing `max-width` let
+    // the auto width stretch to the parent.
+    expect(pinned).toEqual({ width: '520px', height: '471px' })
+    expect(result).toMatchObject({ width: 586, height: 529 })
+  })
+
+  it('keeps the numbers on a border-box root', async () => {
+    const element = document.createElement('div')
+    document.body.appendChild(element)
+    vi.spyOn(native, 'getBoundingClientRect').mockReturnValue({
+      left: 0,
+      top: 0,
+      width: 400,
+      height: 300,
+      right: 400,
+      bottom: 300,
+      x: 0,
+      y: 0,
+      toJSON: () => ({})
+    } as DOMRect)
+    setMetrics(element, {
+      scrollWidth: 400,
+      scrollHeight: 300,
+      clientWidth: 400,
+      clientHeight: 300
+    })
+    vi.spyOn(native, 'getComputedStyle').mockReturnValue({
+      borderLeftWidth: '2px',
+      borderRightWidth: '2px',
+      borderTopWidth: '2px',
+      borderBottomWidth: '2px',
+      paddingLeft: '16px',
+      paddingRight: '16px',
+      paddingTop: '16px',
+      paddingBottom: '16px',
+      boxSizing: 'border-box',
+      overflowX: 'visible',
+      overflowY: 'visible'
+    } as CSSStyleDeclaration)
+    // `scrollWidth` / `scrollHeight` are padding boxes even here, so the border
+    // has to be added back before they are compared with the target box.
+    setMetrics(element, { scrollWidth: 396, scrollHeight: 296 })
+
+    let pinned = { width: '', height: '' }
+    toBlobMock.mockImplementation(() => {
+      pinned = { width: element.style.width, height: element.style.height }
+      return Promise.resolve(new Blob(['png'], { type: 'image/png' }))
+    })
+
+    const result = await captureElement(element, {
+      expandNested: false,
+      background: { mode: 'color', color: '#ffffff' },
+      pixelRatio: 1,
+      box: { left: 0, top: 0, width: 400, height: 300 }
+    })
+
+    expect(pinned).toEqual({ width: '400px', height: '300px' })
+    expect(result).toMatchObject({ width: 400, height: 300 })
+  })
+
+  it('grows a content-box root by the measured border box', async () => {
+    const root = document.createElement('div')
+    document.body.appendChild(root)
+    vi.spyOn(native, 'getBoundingClientRect').mockReturnValue({
+      left: 0,
+      top: 0,
+      width: 300,
+      height: 400,
+      right: 300,
+      bottom: 400,
+      x: 0,
+      y: 0,
+      toJSON: () => ({})
+    } as DOMRect)
+    vi.spyOn(native, 'getComputedStyle').mockReturnValue({
+      borderLeftWidth: '0px',
+      borderRightWidth: '0px',
+      borderTopWidth: '0px',
+      borderBottomWidth: '0px',
+      paddingLeft: '16px',
+      paddingRight: '16px',
+      paddingTop: '16px',
+      paddingBottom: '16px',
+      boxSizing: 'content-box',
+      overflowX: 'visible',
+      overflowY: 'visible'
+    } as CSSStyleDeclaration)
+    setMetrics(root, { scrollWidth: 300, clientWidth: 300, clientHeight: 368 })
+    // jsdom never reflows, so simulate what a browser does once the root is
+    // expanded: its overflow becomes visible and the box reads taller.
+    Object.defineProperty(root, 'scrollHeight', {
+      configurable: true,
+      get: () => (root.style.height ? 900 : 400)
+    })
+
+    let pinned = ''
+    toBlobMock.mockImplementation(() => {
+      pinned = root.style.height
+      return Promise.resolve(new Blob(['png'], { type: 'image/png' }))
+    })
+
+    const result = await captureElement(root, {
+      expandNested: false,
+      background: { mode: 'color', color: '#ffffff' },
+      pixelRatio: 1,
+      box: { left: 0, top: 0, width: 300, height: 400 }
+    })
+
+    expect(pinned).toBe('868px')
+    expect(result).toMatchObject({ width: 300, height: 900 })
+  })
+
   it('passes a transparent background and filter through', async () => {
     const element = document.createElement('div')
     document.body.appendChild(element)
