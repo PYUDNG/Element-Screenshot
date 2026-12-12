@@ -724,6 +724,135 @@ describe('scroll expansion planning', () => {
     expect(result).toMatchObject({ width: 300, height: 900 })
   })
 
+  it('replaces a scrollbar with padding so the clone cannot subtract it twice', async () => {
+    const root = document.createElement('div')
+    const scroller = document.createElement('div')
+    root.appendChild(scroller)
+    document.body.appendChild(root)
+
+    vi.spyOn(native, 'getBoundingClientRect').mockReturnValue({
+      left: 0,
+      top: 0,
+      width: 400,
+      height: 300,
+      right: 400,
+      bottom: 300,
+      x: 0,
+      y: 0,
+      toJSON: () => ({})
+    } as DOMRect)
+    setMetrics(root, { scrollWidth: 400, scrollHeight: 300, clientWidth: 400, clientHeight: 300 })
+    vi.spyOn(native, 'getComputedStyle').mockImplementation(
+      (element) =>
+        ({
+          overflowX: element === scroller ? 'auto' : 'visible',
+          overflowY: element === scroller ? 'auto' : 'visible',
+          borderLeftWidth: '0px',
+          borderRightWidth: '0px',
+          borderTopWidth: '0px',
+          borderBottomWidth: '0px',
+          paddingRight: element === scroller ? '12px' : '0px',
+          paddingLeft: element === scroller ? '12px' : '0px',
+          paddingTop: element === scroller ? '8px' : '0px',
+          paddingBottom: element === scroller ? '8px' : '0px',
+          boxSizing: 'content-box',
+          display: 'block',
+          position: 'static',
+          transform: 'none'
+        }) as CSSStyleDeclaration
+    )
+    // A 15px vertical scrollbar: 200px border box, 185px of padding box usable.
+    Object.defineProperty(scroller, 'offsetWidth', { configurable: true, value: 200 })
+    Object.defineProperty(scroller, 'clientWidth', { configurable: true, value: 185 })
+    Object.defineProperty(scroller, 'offsetHeight', { configurable: true, value: 100 })
+    Object.defineProperty(scroller, 'clientHeight', { configurable: true, value: 100 })
+    Object.defineProperty(scroller, 'scrollHeight', { configurable: true, value: 400 })
+
+    let during = { paddingRight: '', paddingBottom: '', style: '' }
+    toBlobMock.mockImplementation(() => {
+      during = {
+        paddingRight: scroller.style.paddingRight,
+        paddingBottom: scroller.style.paddingBottom,
+        style: scroller.getAttribute('style') ?? ''
+      }
+      return Promise.resolve(new Blob(['png'], { type: 'image/png' }))
+    })
+
+    await captureElement(root, {
+      expandNested: false,
+      background: { mode: 'color', color: '#ffffff' },
+      pixelRatio: 1,
+      box: { left: 0, top: 0, width: 400, height: 300 }
+    })
+
+    expect(during.paddingRight).toBe('27px')
+    // No horizontal bar, so the bottom padding is untouched.
+    expect(during.paddingBottom).toBe('')
+    expect(during.style).toContain('scrollbar-width: none')
+  })
+
+  it('leaves overlay scrollbars alone', async () => {
+    const root = document.createElement('div')
+    const scroller = document.createElement('div')
+    root.appendChild(scroller)
+    document.body.appendChild(root)
+
+    vi.spyOn(native, 'getBoundingClientRect').mockReturnValue({
+      left: 0,
+      top: 0,
+      width: 400,
+      height: 300,
+      right: 400,
+      bottom: 300,
+      x: 0,
+      y: 0,
+      toJSON: () => ({})
+    } as DOMRect)
+    setMetrics(root, { scrollWidth: 400, scrollHeight: 300, clientWidth: 400, clientHeight: 300 })
+    vi.spyOn(native, 'getComputedStyle').mockImplementation(
+      (element) =>
+        ({
+          overflowX: element === scroller ? 'auto' : 'visible',
+          overflowY: element === scroller ? 'auto' : 'visible',
+          borderLeftWidth: '0px',
+          borderRightWidth: '0px',
+          borderTopWidth: '0px',
+          borderBottomWidth: '0px',
+          paddingRight: element === scroller ? '12px' : '0px',
+          paddingBottom: element === scroller ? '8px' : '0px',
+          boxSizing: 'content-box',
+          display: 'block',
+          position: 'static',
+          transform: 'none'
+        }) as CSSStyleDeclaration
+    )
+    // Overlay scrollbars take no space: the padding box is the whole border box.
+    Object.defineProperty(scroller, 'offsetWidth', { configurable: true, value: 200 })
+    Object.defineProperty(scroller, 'clientWidth', { configurable: true, value: 200 })
+    Object.defineProperty(scroller, 'offsetHeight', { configurable: true, value: 100 })
+    Object.defineProperty(scroller, 'clientHeight', { configurable: true, value: 100 })
+    Object.defineProperty(scroller, 'scrollHeight', { configurable: true, value: 400 })
+
+    let during = { paddingRight: '', style: '' }
+    toBlobMock.mockImplementation(() => {
+      during = {
+        paddingRight: scroller.style.paddingRight,
+        style: scroller.getAttribute('style') ?? ''
+      }
+      return Promise.resolve(new Blob(['png'], { type: 'image/png' }))
+    })
+
+    await captureElement(root, {
+      expandNested: false,
+      background: { mode: 'color', color: '#ffffff' },
+      pixelRatio: 1,
+      box: { left: 0, top: 0, width: 400, height: 300 }
+    })
+
+    expect(during.paddingRight).toBe('')
+    expect(during.style).not.toContain('scrollbar-width')
+  })
+
   it('passes a transparent background and filter through', async () => {
     const element = document.createElement('div')
     document.body.appendChild(element)

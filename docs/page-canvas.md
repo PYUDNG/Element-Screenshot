@@ -76,9 +76,63 @@
 | 真实页面（linux.do 话题行） | 726 × 20 | — | 1452 × 40 |
 | 区域截图（playground 两面板） | 610 × 310 | — | 1220 × 620 |
 
+## 截图里的滚动条（2026-12-12）
+
+截图里的滚动容器会多出一根横向滚动条，而页面上根本没有横向溢出。修掉它的同时，也把脚本 UI 的字号从页面根字号里解耦了。
+
+### 现象与原因
+
+fixture 的 `.scroll` 只有纵向滚动条（`overflow: auto`、内容 323px、盒高 96px）。截图出来却是纵横两根，下面那根 15px 的横条还把「line 4」压掉一半。
+
+原因是 html-to-image 把每个节点的 **computed `width` / `height`** 内联进克隆，而滚动容器的 computed 宽度已经扣掉了滚动条：
+
+- 页面上：内容 479 + padding 24 + 滚动条 15 + border 2 = 边框盒 520；
+- 克隆里：`width: 479px` 表达的是**没有滚动条时**的内容宽度，克隆再画一根 15px 纵向滚动条 → 内容区只剩 464，而子元素被冻结在 479 → 横向溢出 15px → 多出一根横条。
+
+即滚动条的宽度被扣了两次。逐像素证据：把克隆 `<foreignObject>` 的内容放回页面测量，`#long` 是 `width: 464px`、`scrollWidth 503`、`clientWidth 488`，子元素 `479px`。
+
+### 修法
+
+`replaceScrollbars(root)`（`core/capture.ts`）在渲染前遍历副本：
+
+- 先量 `offsetWidth - clientWidth - border`（纵向条宽度）和 `offsetHeight - clientHeight - border`（横向条高度）；
+- 把对应方向的 padding 加上这个厚度，再写 `scrollbar-width: none`。
+
+padding 正好补上滚动条让出的空间，所以内容盒、边框盒、子元素宽度都不变（`width: 479px` + `padding-right` 12→27 ⇒ 479+12+27+2 = 520），只是滚动条不再画出来。overlay 滚动条厚度是 0，直接跳过；区域截图里已经替换成背景图的容器同理。
+
+### 结果
+
+| | 修复前 | 修复后 |
+| --- | --- | --- |
+| fixture 的 `.scroll` | 纵横两根条，「line 4」被压掉一半 | 没有条，4 行完整，文字起点不变 |
+| 截图尺寸 | 1172×524 | 1172×524（不变） |
+
+滚动条现在是「不画」而不是「画错」：这和区域截图（切片容器本来就 `scrollbar-width: none`）一致。页面上可见的滚动条不再出现在截图里，是有意的取舍——想把它留下来就得让克隆的边框盒比页面宽 15px，那才是真的画错。
+
+## UI 的字号（2026-12-12）
+
+脚本自己的 UI 之前会跟着页面根字号缩放：Tailwind 4 的间距、字号、圆角都是 rem，`html { font-size: 10px }`（62.5% 那种写法）下 picker 底栏变成 7.5px 字、5px 内边距，而 `text-[11px]` 这类字面量仍是 11px，同一行里字号就不一致；根字号 24px 时底栏又涨到 18px 字。浏览器的「默认字体大小」设置走的是同一条路（页面不写 `html` 字号时，根字号就是它）。
+
+修法：`packages/settings/src/ui-scale.css`（userscript 与 settings 两份 `styles.css` 都 import）在 `.es-root, .es-ui-root` 上钉住设计尺寸：
+
+- `font-size: 16px` + `line-height: 1.5`，继承来的文字不再跟页面走；
+- `--spacing: 4px`、`--text-xs/sm/base`、`--radius-md/lg/xl` 换成 px 等价值；
+- `rounded` 编译成字面量 `0.25rem` 而不是 custom property，所以单独钉一次。
+
+实测（picker 底栏，根字号 16 / 10 / 24px）：
+
+| 页面根字号 | 底栏字号 | 底栏内边距 |
+| --- | --- | --- |
+| 16px | 12px | 8px 12px |
+| 10px | 12px（修复前 7.5px） | 8px 12px（修复前 5px 7.5px） |
+| 24px | 12px（修复前 18px） | 8px 12px（修复前 12px 18px） |
+
+设置面板用同一套 token，同样的根字号下 `.es-root` 保持 16px、`text-sm` / `text-xs` 保持 14 / 12px。
+
 ## 相关代码
 
 - `core/background.ts`：`pageBaseColor()`、`canvasColor()`、`resolveBackdropColor()`；
 - `core/target.ts`：`getTargetBox()` 的根元素分支（横向取 `scrollWidth`）；
-- `core/capture.ts`：`boxModelOf()` / `cssSizeOf()` / `expandElement()` / `fitBoxToLayout()`；
-- 测试：`tests/background.test.ts`、`tests/target.test.ts`、`tests/capture.test.ts`（`document root backdrop`、`pins a content-box root`、`grows a content-box root`）。
+- `core/capture.ts`：`boxModelOf()` / `cssSizeOf()` / `expandElement()` / `fitBoxToLayout()` / `replaceScrollbars()`；
+- `packages/settings/src/ui-scale.css`：UI 固定的设计尺寸（两份 `styles.css` 都 import）；
+- 测试：`tests/background.test.ts`、`tests/target.test.ts`、`tests/capture.test.ts`（`document root backdrop`、`pins a content-box root`、`grows a content-box root`、`replaces a scrollbar with padding`）。

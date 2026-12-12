@@ -1,0 +1,35 @@
+/*
+ * The page owns the root font size: plenty of sites set `html { font-size: 62.5% }`
+ * (10px) or 20px, and the browser's own default font size lands in the same place.
+ * Tailwind's scale is rem-based, so every utility follows it — on a 10px root the
+ * picker bar dropped to 7.5px text and 5px padding while its `text-[11px]` labels
+ * stayed put, which made the mismatch obvious. The components are designed at a
+ * 16px root, so pin that scale inside our own roots instead.
+ *
+ * Only the rem-based tokens we actually use need replacing: spacing, the three
+ * text steps, and the named radii. Anything expressed in px (`text-[11px]`,
+ * borders, rings, shadows, `blur-sm`) is already immune.
+ */
+@layer base {
+  :where(.es-root, .es-ui-root) {
+    font-size: 16px;
+    line-height: 1.5;
+    --spacing: 4px;
+    --text-xs: 12px;
+    --text-sm: 14px;
+    --text-base: 16px;
+    --radius-md: 6px;
+    --radius-lg: 8px;
+    --radius-xl: 12px;
+  }
+}
+
+/*
+ * `rounded` compiles to a literal `0.25rem` instead of a custom property, so the
+ * tokens above cannot reach it; pin it as well.
+ */
+@layer utilities {
+  :is(.es-root, .es-ui-root) .rounded {
+    border-radius: 4px;
+  }
+}

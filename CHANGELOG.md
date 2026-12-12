@@ -43,6 +43,23 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Screenshots no longer draw a second, horizontal scrollbar inside a scrolled panel.
+  html-to-image freezes each node's computed `width` / `height`, and for a scroll
+  container those already exclude the scrollbar; the clone then draws the bar again,
+  so a panel whose only bar was the vertical one came out with a horizontal bar as
+  well — 15 px wide, clipping the right edge of its content. The bar's thickness is
+  now added to the element's padding and the bar itself hidden before the clone is
+  measured: the padding fills exactly the space the bar occupied, so the content and
+  the element's box stay the same, and captures simply show no scrollbars (region
+  slices already worked that way).
+- The script's own UI no longer scales with the page's root font size. Tailwind's
+  spacing, text steps and radii are rem-based, so a site with
+  `html { font-size: 62.5% }` rendered the picker bar at 7.5 px text and 5 px padding
+  while its `text-[11px]` labels stayed put, and a 24 px root blew the bar up to
+  18 px. Both the userscript UI and the settings panel now pin the 16 px design
+  scale inside their own roots, which also covers the browser's default-font-size
+  setting: spacing, `text-xs` / `text-sm` / `text-base`, the named radii and
+  `rounded`.
 - Capturing a `box-sizing: content-box` element no longer inflates it by its own
   padding and border. Expanding writes an explicit `width` / `height` taken from the
   border box it measured, but a content-box element adds padding and border on top

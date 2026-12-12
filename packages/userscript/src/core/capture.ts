@@ -3,6 +3,7 @@ import { captureBackdropScene, hasComplexBackground } from './backdrop-scene'
 import { resolveBackdropColor } from './background'
 import { blobToDrawable, canvasToBlob } from './canvas'
 import { native } from './native'
+import { SCROLL_OVERFLOW } from './scroll-axis'
 import { clampRegion } from './region'
 import type { Point, ViewportSize } from './region'
 import { planCrop, cropBlob } from './crop'
@@ -125,6 +126,8 @@ const ERROR_SOURCE_LIMIT = 512
 const FRAME_LEVEL_TIMEOUT = 5_000
 /** Guard rail for the sticky scan inside a frame. */
 const MAX_STICKY_SCAN = 6_000
+/** Guard rail for the scrollbar scan: a huge page must not stall the capture. */
+const MAX_SCROLLBAR_SCAN = 6_000
 /** Shared by the clone loop in the build patch and by `assertNotCancelled()`. */
 const CANCEL_MESSAGE = 'Capture cancelled'
 const NON_RENDERING_TAGS = new Set(['SCRIPT', 'NOSCRIPT'])
@@ -575,6 +578,74 @@ function expandForCapture(root: Element, box: TargetBox, expandNested: boolean):
   }
 }
 
+/** One element whose scrollbar is about to be replaced by padding. */
+interface ScrollbarPadding {
+  element: Element
+  right: number
+  bottom: number
+  paddingRight: number
+  paddingBottom: number
+}
+
+/**
+ * Swap scrollbars for the same amount of padding before the copy is rendered.
+ *
+ * html-to-image freezes each node's computed `width` / `height`, and for a scroll
+ * container those already exclude the scrollbar. The clone draws the scrollbar
+ * again, so the content box shrinks a second time and the frozen children no
+ * longer fit: a scroller whose only bar was the vertical one came out with a
+ * horizontal bar too, 15 px wide, cutting the right edge of its content and
+ * taking another 15 px off the height. Giving the element the bar's thickness as
+ * padding and hiding the bar keeps both the page's content size and the page's
+ * box — the padding fills exactly the space the bar used to occupy.
+ *
+ * Overlay scrollbars take no space, so their elements are left alone; a slice
+ * that already replaced its bar has nothing to measure here either.
+ */
+function replaceScrollbars(root: Element): void {
+  const candidates: ScrollbarPadding[] = []
+  const elements = [root, ...Array.from(native.querySelectorAll(root, '*'))]
+  let inspected = 0
+  // Measure first: reading layout while writing padding would reflow per element.
+  for (const element of elements) {
+    if (inspected >= MAX_SCROLLBAR_SCAN) break
+    inspected += 1
+    let style: CSSStyleDeclaration
+    try {
+      style = native.getComputedStyle(element)
+    } catch {
+      continue
+    }
+    if (!SCROLL_OVERFLOW.has(style.overflowX) && !SCROLL_OVERFLOW.has(style.overflowY)) continue
+    const box = element as Partial<HTMLElement>
+    const offsetWidth = box.offsetWidth
+    const offsetHeight = box.offsetHeight
+    if (typeof offsetWidth !== 'number' || typeof offsetHeight !== 'number') continue
+    const borderX = parsePx(style.borderLeftWidth) + parsePx(style.borderRightWidth)
+    const borderY = parsePx(style.borderTopWidth) + parsePx(style.borderBottomWidth)
+    const right = Math.max(0, Math.round(offsetWidth - (box.clientWidth ?? 0) - borderX))
+    const bottom = Math.max(0, Math.round(offsetHeight - (box.clientHeight ?? 0) - borderY))
+    if (!right && !bottom) continue
+    candidates.push({
+      element,
+      right,
+      bottom,
+      paddingRight: parsePx(style.paddingRight),
+      paddingBottom: parsePx(style.paddingBottom)
+    })
+  }
+
+  for (const candidate of candidates) {
+    if (candidate.right) {
+      setImportant(candidate.element, 'padding-right', `${candidate.paddingRight + candidate.right}px`)
+    }
+    if (candidate.bottom) {
+      setImportant(candidate.element, 'padding-bottom', `${candidate.paddingBottom + candidate.bottom}px`)
+    }
+    setImportant(candidate.element, 'scrollbar-width', 'none')
+  }
+}
+
 function nextFrame(): Promise<void> {
   return new Promise((resolve) => {
     let settled = false
@@ -801,6 +872,7 @@ export async function renderFrameViewport(
     if (!expand) pinFrameSticky(root)
     expandForCapture(root, surface, false)
     await paintFrames(root, snapshot.frames, ratio, options, depth + 1)
+    replaceScrollbars(root)
     await nextFrame()
 
     // The frame's own webfonts, not the ones the parent page happens to have:
@@ -1102,6 +1174,9 @@ async function renderElement(
     // its ancestor. Measure again so the canvas covers the layout instead of
     // cropping the extra content away.
     const finalBox = fitBoxToLayout(element, box)
+    // Scrollbars are part of the page's layout but not of its content: freezing
+    // them into the clone double-counts their thickness (see `replaceScrollbars`).
+    replaceScrollbars(element)
     const plan = computeCaptureScale(
       finalBox.width,
       finalBox.height,
@@ -1249,6 +1324,7 @@ async function renderViewport({
     await nextFrame()
     await nextFrame()
 
+    replaceScrollbars(root)
     const rendered = await toBlob(root as HTMLElement, {
       width: plan.width,
       height: plan.height,
