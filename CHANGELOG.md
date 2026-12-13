@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-13
+
 ### Added
 
 - A new **Appearance** tab, fourth in the sidebar, holds the two things that are

@@ -1,6 +1,6 @@
 {
   "name": "@element-screenshot/versioned-storage",
-  "version": "0.9.0",
+  "version": "0.9.1",
   "description": "Versioned storage for userscripts: one manager value holding a schema generation plus its payload, migrated by ordered steps.",
   "license": "MIT",
   "type": "module",
