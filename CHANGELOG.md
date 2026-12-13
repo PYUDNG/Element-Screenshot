@@ -6,6 +6,16 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Images that reject a request without a `Referer` (pixiv's `i.pximg.net` answers
+  403 Forbidden to one) no longer come out blank. The userscript request used to
+  carry no referer, so the CDN's HTML error page was embedded as the JPEG and the
+  `<img>` could not decode it. `gmFetch` now retries a failed `GET`/`HEAD` once
+  with the `Referer` the browser would have sent for that subresource, and keeps
+  the first response when the retry does not help. See
+  `docs/resource-fetching.md`.
+
 ## [0.9.1] - 2026-12-13
 
 ### Added

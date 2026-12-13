@@ -286,7 +286,7 @@ Greasyfork 要求非压缩代码，因此用户脚本构建保持 `minify: false
 ### 设置面板的项目链接
 
 - `createSettings({ links })` 接收 `{ id, label, href, icon }`，渲染在 footer 版本号后面，`target=_blank` + `rel="noopener noreferrer"`，`label` 同时用作 `title` 和 `aria-label`。
-- 品牌图标在 `packages/settings/src/icons.ts`：GitHub 是 `createSolidIcon`（填充路径，stroke 关掉），Greasyfork 是描边的叉子+油滴。14px 下再细就糊，别再减小 `size`。
+- 品牌图标在 `packages/settings/src/icons.ts`：GitHub 是 `createSolidIcon`（填充路径，stroke 关掉），Greasyfork 是描边的叉子+油滴。
 - URL 常量在 `packages/userscript/src/config/links.ts`；仓库或 Greasyfork ID 变化时只改这里。
 
 ### html-to-image / 浏览器 API
@@ -295,14 +295,14 @@ Greasyfork 要求非压缩代码，因此用户脚本构建保持 `minify: false
 - 后台/遮挡标签页不会执行 `requestAnimationFrame`，必须用定时器兜底；
 - `<canvas>` / `<video>` 跨域会污染画布，`toDataURL` / `toBlob` 会抛 `SecurityError`；
 - 图片加载失败不应中止整次截图，使用透明占位和错误处理器；
+- 管理器请求不带 `Referer`，防盗链 CDN 会回 403 并让图片空白；非 2xx 时补 `Referer` 重试一次（`docs/resource-fetching.md`）；
 - `<noscript>` 在 SVG 图片文档中会显示 fallback 内容，必须排除；
 - XML 1.0 非法字符、非法属性名、未绑定命名空间前缀都要清理。
 
 ### 元素裁剪
 
 - 截图框是 border box，克隆根必须清除 `margin`；
-- `inline` / `inline-*` 根会进入行盒，要改成对应的块级 display；
-- 元素内部滚动容器需要在截图前展开，截完恢复。
+- `inline` / `inline-*` 根会进入行盒，要改成对应的块级 display。
 
 ### 展开语义与画布尺寸（0.9.0）
 
@@ -471,7 +471,7 @@ Greasyfork 要求非压缩代码，因此用户脚本构建保持 `minify: false
 
 ## 验证建议
 
-- 小改动至少跑 targeted Vitest + lint；提交前跑 `pnpm check`。
+- 提交前跑 `pnpm check`。
 - 真实页面验证要检查：
   - 截图尺寸与选择框一致；
   - 背景颜色/渐变/图片没有丢失；

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createGMFetch, createGMXHRClass } from '../src/net/gm-fetch'
+import { createGMFetch, createGMXHRClass, referrerFor } from '../src/net/gm-fetch'
 import type { GMRequest, GMRequestOptions } from '../src/net/gm-fetch'
 
 function requestWithBlob(body = 'hello'): GMRequest {
@@ -109,8 +109,117 @@ describe('GM fetch adapter', () => {
     expect(await response.text()).toBe('missing')
   })
 
-  it('aborts the manager request through AbortSignal', async () => {
-    const abort = vi.fn()
+  it('retries a rejected resource with the referer the browser would send', async () => {
+    const seen: GMRequestOptions[] = []
+    const fetchFn = createGMFetch({
+      request: (details) => {
+        seen.push(details)
+        const retried = details.headers?.Referer !== undefined
+        details.onload?.({
+          status: retried ? 200 : 403,
+          responseHeaders: retried ? 'Content-Type: image/jpeg' : 'Content-Type: text/html',
+          response: new Blob([retried ? 'jpeg-bytes' : '<html>403 Forbidden</html>'])
+        })
+        return { abort: vi.fn() }
+      },
+      documentUrl: () => 'https://i.pximg.net/img-master/2023/a_p0_master1200.jpg'
+    })
+
+    const response = await fetchFn('https://i.pximg.net/img-master/2023/a_p0_master1200.jpg')
+
+    expect(seen).toHaveLength(2)
+    expect(seen[0]?.headers).not.toHaveProperty('Referer')
+    expect(seen[1]?.headers).toMatchObject({
+      Referer: 'https://i.pximg.net/img-master/2023/a_p0_master1200.jpg'
+    })
+    expect(response.status).toBe(200)
+    expect(await response.text()).toBe('jpeg-bytes')
+  })
+
+  it('sends the bare origin for a cross-origin resource', async () => {
+    const seen: GMRequestOptions[] = []
+    const fetchFn = createGMFetch({
+      request: (details) => {
+        seen.push(details)
+        details.onload?.({
+          status: details.headers?.Referer ? 200 : 403,
+          response: new Blob(['x'])
+        })
+        return { abort: vi.fn() }
+      },
+      documentUrl: () => 'https://www.pixiv.net/artworks/105644468'
+    })
+
+    await fetchFn('https://i.pximg.net/img-master/2023/a_p0_master1200.jpg')
+
+    expect(seen[1]?.headers?.Referer).toBe('https://www.pixiv.net/')
+  })
+
+  it('keeps the first response when the retry does not help', async () => {
+    const seen: GMRequestOptions[] = []
+    const fetchFn = createGMFetch({
+      request: (details) => {
+        seen.push(details)
+        details.onload?.({
+          status: 403,
+          responseHeaders: 'Content-Type: text/html',
+          response: new Blob([`failed-${seen.length}`])
+        })
+        return { abort: vi.fn() }
+      },
+      documentUrl: () => 'https://i.pximg.net/img/a.jpg'
+    })
+
+    const response = await fetchFn('https://i.pximg.net/img/a.jpg')
+
+    expect(seen).toHaveLength(2)
+    expect(response.status).toBe(403)
+    expect(await response.text()).toBe('failed-1')
+  })
+
+  it('does not retry when the caller already set a referer', async () => {
+    const seen: GMRequestOptions[] = []
+    const fetchFn = createGMFetch({
+      request: (details) => {
+        seen.push(details)
+        details.onload?.({ status: 403, response: new Blob(['no']) })
+        return { abort: vi.fn() }
+      }
+    })
+
+    await fetchFn('https://i.pximg.net/img/a.jpg', { headers: { referer: 'https://example.com/' } })
+
+    expect(seen).toHaveLength(1)
+    expect(seen[0]?.headers).toMatchObject({ referer: 'https://example.com/' })
+  })
+
+  it('does not retry a request that is not a GET', async () => {
+    const seen: GMRequestOptions[] = []
+    const fetchFn = createGMFetch({
+      request: (details) => {
+        seen.push(details)
+        details.onload?.({ status: 403, response: new Blob(['no']) })
+        return { abort: vi.fn() }
+      }
+    })
+
+    await fetchFn('https://i.pximg.net/img/a.jpg', { method: 'POST', body: 'a=1' })
+
+    expect(seen).toHaveLength(1)
+  })
+
+  it('derives referers the way a browser does', () => {
+    const page = 'https://www.pixiv.net/artworks/105644468'
+    expect(referrerFor('https://www.pixiv.net/favicon.ico', page)).toBe(page)
+    expect(referrerFor('https://www.pixiv.net/favicon.ico#x', page)).toBe(page)
+    expect(referrerFor('https://i.pximg.net/img/a.jpg', page)).toBe('https://www.pixiv.net/')
+    expect(referrerFor('http://i.pximg.net/img/a.jpg', page)).toBeNull()
+    expect(referrerFor('data:image/png;base64,AA', page)).toBeNull()
+    expect(referrerFor('https://i.pximg.net/img/a.jpg', undefined)).toBeNull()
+    expect(referrerFor('https://i.pximg.net/img/a.jpg', 'not a url')).toBeNull()
+  })
+
+  it('aborts the manager request through AbortSignal', async () => {    const abort = vi.fn()
     const fetchFn = createGMFetch({
       request: (details) => ({
         abort: () => {

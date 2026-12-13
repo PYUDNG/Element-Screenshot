@@ -31,9 +31,44 @@ export interface GMFetchOptions {
   request: GMRequest
   /** Per-request timeout in milliseconds. */
   timeout?: number
+  /** Reads the page URL used to emulate the browser's `Referer` on a retry. */
+  documentUrl?: () => string | undefined
 }
 
 export type GMFetch = (input: string | URL | Request, init?: RequestInit) => Promise<Response>
+
+/**
+ * The `Referer` a browser would attach to a subresource request of the page at
+ * `pageUrl`, following the default `strict-origin-when-cross-origin` policy:
+ * the full URL for a same-origin target, the bare origin for a cross-origin one,
+ * and nothing when the policy itself would drop it.
+ */
+export function referrerFor(url: string, pageUrl: string | undefined): string | null {
+  if (!pageUrl) return null
+  let target: URL
+  let page: URL
+  try {
+    target = new URL(url)
+    page = new URL(pageUrl)
+  } catch {
+    return null
+  }
+  const web = (protocol: string): boolean => protocol === 'https:' || protocol === 'http:'
+  if (!web(page.protocol) || !web(target.protocol)) return null
+  if (page.origin === target.origin) {
+    const fragment = page.href.indexOf('#')
+    return fragment >= 0 ? page.href.slice(0, fragment) : page.href
+  }
+  // Browsers drop the referer when an HTTPS page loads a plain-HTTP resource.
+  if (page.protocol === 'https:' && target.protocol === 'http:') return null
+  return `${page.origin}/`
+}
+
+function hasHeader(headers: Record<string, string>, name: string): boolean {
+  return Object.keys(headers).some((key) => key.toLowerCase() === name)
+}
+
+const defaultDocumentUrl = (): string | undefined => globalThis.location?.href
 
 function parseResponseHeaders(raw: string | undefined): Headers {
   const headers = new Headers()
@@ -132,115 +167,137 @@ export function createGMFetch(options: GMFetchOptions): GMFetch {
       throw new DOMException('The operation was aborted.', 'AbortError')
     }
 
-    return new Promise<Response>((resolve, reject) => {
-      let settled = false
-      let handle: GMRequestHandle | null = null
-      let timer: ReturnType<typeof setTimeout> | undefined
+    const perform = (requestHeaders: Record<string, string>): Promise<Response> =>
+      new Promise<Response>((resolve, reject) => {
+        let settled = false
+        let handle: GMRequestHandle | null = null
+        let timer: ReturnType<typeof setTimeout> | undefined
 
-      const cleanup = (): void => {
-        signal?.removeEventListener('abort', onAbort)
-        if (timer !== undefined) {
-          clearTimeout(timer)
-          timer = undefined
-        }
-      }
-
-      const fail = (error: unknown): void => {
-        if (settled) return
-        settled = true
-        cleanup()
-        reject(error)
-      }
-
-      const succeed = (response: Response): void => {
-        if (settled) {
-          return
-        }
-        settled = true
-        cleanup()
-        resolve(response)
-      }
-
-      function onAbort(): void {
-        handle?.abort()
-        fail(new DOMException('The operation was aborted.', 'AbortError'))
-      }
-
-      if (signal) {
-        signal.addEventListener('abort', onAbort, { once: true })
-      }
-
-      timer = setTimeout(() => {
-        handle?.abort()
-        fail(new DOMException('The operation timed out.', 'TimeoutError'))
-      }, defaultTimeout)
-
-      try {
-        handle = request({
-          method,
-          url,
-          headers,
-          data,
-          anonymous,
-          timeout: defaultTimeout,
-          responseType: 'blob',
-          onload: (response) => {
-            void (async () => {
-              try {
-                const status = Number(response.status) || 0
-                if (status < 200 || status > 599) {
-                  fail(new TypeError(`[element-screenshot] Request failed: ${status} ${url}`))
-                  return
-                }
-
-                const responseHeaders = parseResponseHeaders(response.responseHeaders)
-                const noBody =
-                  method === 'HEAD' || status === 204 || status === 205 || status === 304
-                const responseInit: ResponseInit = {
-                  status,
-                  statusText: response.statusText ?? '',
-                  headers: responseHeaders
-                }
-
-                let body: BodyInit | null = null
-                if (!noBody) {
-                  const raw = response.response
-                  if (raw instanceof Blob) {
-                    body = await raw.arrayBuffer()
-                  } else if (raw instanceof ArrayBuffer) {
-                    body = raw
-                  } else if (ArrayBuffer.isView(raw)) {
-                    body = raw.buffer.slice(
-                      raw.byteOffset,
-                      raw.byteOffset + raw.byteLength
-                    ) as ArrayBuffer
-                  } else if (typeof raw === 'string') {
-                    body = raw
-                  } else if (typeof response.responseText === 'string') {
-                    body = response.responseText
-                  }
-                }
-
-                succeed(withUrl(new Response(body, responseInit), response.finalUrl ?? url))
-              } catch (error) {
-                fail(error)
-              }
-            })()
-          },
-          onerror: () => {
-            fail(new TypeError(`[element-screenshot] Network error: ${url}`))
-          },
-          ontimeout: () => {
-            fail(new TypeError(`[element-screenshot] Request timed out: ${url}`))
-          },
-          onabort: () => {
-            fail(new DOMException('The operation was aborted.', 'AbortError'))
+        const cleanup = (): void => {
+          signal?.removeEventListener('abort', onAbort)
+          if (timer !== undefined) {
+            clearTimeout(timer)
+            timer = undefined
           }
-        })
-      } catch (error) {
-        fail(error)
-      }
-    })
+        }
+
+        const fail = (error: unknown): void => {
+          if (settled) return
+          settled = true
+          cleanup()
+          reject(error)
+        }
+
+        const succeed = (response: Response): void => {
+          if (settled) {
+            return
+          }
+          settled = true
+          cleanup()
+          resolve(response)
+        }
+
+        function onAbort(): void {
+          handle?.abort()
+          fail(new DOMException('The operation was aborted.', 'AbortError'))
+        }
+
+        if (signal) {
+          signal.addEventListener('abort', onAbort, { once: true })
+        }
+
+        timer = setTimeout(() => {
+          handle?.abort()
+          fail(new DOMException('The operation timed out.', 'TimeoutError'))
+        }, defaultTimeout)
+
+        try {
+          handle = request({
+            method,
+            url,
+            headers: requestHeaders,
+            data,
+            anonymous,
+            timeout: defaultTimeout,
+            responseType: 'blob',
+            onload: (response) => {
+              void (async () => {
+                try {
+                  const status = Number(response.status) || 0
+                  if (status < 200 || status > 599) {
+                    fail(new TypeError(`[element-screenshot] Request failed: ${status} ${url}`))
+                    return
+                  }
+
+                  const responseHeaders = parseResponseHeaders(response.responseHeaders)
+                  const noBody =
+                    method === 'HEAD' || status === 204 || status === 205 || status === 304
+                  const responseInit: ResponseInit = {
+                    status,
+                    statusText: response.statusText ?? '',
+                    headers: responseHeaders
+                  }
+
+                  let body: BodyInit | null = null
+                  if (!noBody) {
+                    const raw = response.response
+                    if (raw instanceof Blob) {
+                      body = await raw.arrayBuffer()
+                    } else if (raw instanceof ArrayBuffer) {
+                      body = raw
+                    } else if (ArrayBuffer.isView(raw)) {
+                      body = raw.buffer.slice(
+                        raw.byteOffset,
+                        raw.byteOffset + raw.byteLength
+                      ) as ArrayBuffer
+                    } else if (typeof raw === 'string') {
+                      body = raw
+                    } else if (typeof response.responseText === 'string') {
+                      body = response.responseText
+                    }
+                  }
+
+                  succeed(withUrl(new Response(body, responseInit), response.finalUrl ?? url))
+                } catch (error) {
+                  fail(error)
+                }
+              })()
+            },
+            onerror: () => {
+              fail(new TypeError(`[element-screenshot] Network error: ${url}`))
+            },
+            ontimeout: () => {
+              fail(new TypeError(`[element-screenshot] Request timed out: ${url}`))
+            },
+            onabort: () => {
+              fail(new DOMException('The operation was aborted.', 'AbortError'))
+            }
+          })
+        } catch (error) {
+          fail(error)
+        }
+      })
+
+    const response = await perform(headers)
+    /*
+     * A userscript request carries no `Referer` of its own, and plenty of image
+     * CDNs reject exactly that: pixiv's `i.pximg.net` answers 403 Forbidden to a
+     * referer-less request, so html-to-image embeds the error page as if it were
+     * the JPEG and the picture stays blank. Retry once with the header the
+     * browser would have sent for the same subresource; the first response stays
+     * the answer when the retry cannot improve on it.
+     */
+    if (response.ok || (method !== 'GET' && method !== 'HEAD')) return response
+    if (hasHeader(headers, 'referer')) return response
+    const referer = referrerFor(url, (options.documentUrl ?? defaultDocumentUrl)())
+    if (!referer) return response
+    try {
+      const retried = await perform({ ...headers, Referer: referer })
+      return retried.ok ? retried : response
+    } catch (error) {
+      if (signal?.aborted) throw error
+      return response
+    }
   }
 }
 
