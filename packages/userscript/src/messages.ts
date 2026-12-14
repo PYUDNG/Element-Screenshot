@@ -62,7 +62,7 @@ const zhCN: LocaleDefinition = {
         primaryColorDesc: '脚本界面的强调色，影响设置面板、悬浮按钮、选择器和结果预览。',
         zIndex: '界面层级',
         zIndexDesc:
-          '脚本在页面内的全部浮层（悬浮按钮、选择器、渲染提示、结果预览、消息提示）共用的 z-index。被页面或其他脚本的浮层盖住时调高，盖住页面内容时调低，最大 2147483647；设置面板固定在最上层，不受此值影响。',
+          '脚本在页面内的全部浮层（悬浮按钮、选择器、渲染提示、结果预览、消息提示）共用的 z-index，范围 10–2147483647。被页面或其他脚本的浮层盖住时调高，盖住页面内容时调低；设置面板固定在比它高一级的位置（最高 2147483647）。',
         advanced: '高级设置',
         advancedDesc: '显示偏技术向的设置项，例如 iframe 深度、展开内部滚动区域和界面层级。',
         fabShow: '显示悬浮按钮',
@@ -188,7 +188,7 @@ const zhTW: LocaleDefinition = {
         primaryColorDesc: '腳本介面的強調色，影響設定面板、懸浮按鈕、選擇器與結果預覽。',
         zIndex: '介面層級',
         zIndexDesc:
-          '腳本在頁面內的全部浮層（懸浮按鈕、選擇器、渲染提示、結果預覽、訊息提示）共用的 z-index。被頁面或其他腳本的浮層蓋住時調高，蓋住頁面內容時調低，最大 2147483647；設定面板固定在最上層，不受此值影響。',
+          '腳本在頁面內的全部浮層（懸浮按鈕、選擇器、渲染提示、結果預覽、訊息提示）共用的 z-index，範圍 10–2147483647。被頁面或其他腳本的浮層蓋住時調高，蓋住頁面內容時調低；設定面板固定在比它高一層的位置（最高 2147483647）。',
         advanced: '進階設定',
         advancedDesc: '顯示偏技術向的設定項目，例如 iframe 深度、展開內部捲動區域和介面層級。',
         fabShow: '顯示懸浮按鈕',
@@ -317,7 +317,7 @@ const en: LocaleDefinition = {
           'Accent used across the script UI: settings panel, floating button, picker and result viewer.',
         zIndex: 'UI z-index',
         zIndexDesc:
-          'One z-index shared by every overlay the script draws inside the page: floating button, picker, rendering chip, preview and toasts. Raise it when a page or another script covers them, lower it when they cover something they should not. Maximum 2147483647; the settings panel is always on top and ignores this value.',
+          'One z-index shared by every overlay the script draws inside the page: floating button, picker, rendering chip, preview and toasts (range 10–2147483647). Raise it when a page or another script covers them, lower it when they cover something they should not. The settings panel always sits one level above it, capped at 2147483647.',
         advanced: 'Advanced settings',
         advancedDesc:
           'Show the technical settings, such as iframe depth, expanding nested scroll areas and the UI z-index.',

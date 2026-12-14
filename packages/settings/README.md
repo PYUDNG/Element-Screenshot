@@ -338,7 +338,7 @@ Use `icon: 'camera'` in a tab and `icon: 'reset'` on an action field. Add your o
 
 ## Theming and Shadow DOM
 
-- The panel is rendered in an open Shadow DOM inside a fixed host (`z-index: 2147483647`).
+- The panel is rendered in an open Shadow DOM inside a fixed host whose `z-index` is `panelZIndex` (default `2147483647`). Pass a number, or a function to re-read it while the panel is open; the package clamps the result into the CSS range and knows nothing about the consumer's layering.
 - CSS is injected through a constructable stylesheet, falling back to `<style>`.
 - The embedded Tailwind build uses `@custom-variant dark (&:where(.dark, .dark *))`; the panel root gets a `dark` class based on the resolved theme.
 - The panel never modifies the host page's theme or global styles.

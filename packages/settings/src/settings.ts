@@ -42,6 +42,16 @@ export interface SettingsControllerOptions {
    * element its stylesheet is built around.
    */
   variables?: (values: SettingsValues) => Record<string, string> | undefined
+  /**
+   * Stacking level of the panel host. Defaults to the CSS maximum (`2147483647`).
+   *
+   * A function is re-read while the panel is open whenever the reactive state it
+   * touches changes, so a consumer can place the panel relative to its own
+   * layering without this package knowing what that layering is. The value is
+   * clamped into the CSS range (`0` … `2147483647`); anything else falls back to
+   * the default.
+   */
+  panelZIndex?: number | (() => number)
   onOpen?: () => void
   onClose?: () => void
   onError?: (error: unknown) => void
@@ -79,6 +89,14 @@ export interface SettingsController {
 
 function cloneValue(value: SettingValue): SettingValue {
   return Array.isArray(value) ? [...value] : value
+}
+
+/** The CSS maximum, and the panel's level when no option says otherwise. */
+const MAX_PANEL_Z_INDEX = 2_147_483_647
+
+function resolvePanelZIndex(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return MAX_PANEL_Z_INDEX
+  return Math.min(MAX_PANEL_Z_INDEX, Math.max(0, Math.round(value)))
 }
 
 function isCompatible(current: SettingValue | undefined, next: unknown): next is SettingValue {
@@ -136,6 +154,7 @@ export function createSettings(options: SettingsControllerOptions = {}): Setting
   let previousFocus: Element | null = null
   let stopLocaleWatch: (() => void) | null = null
   let stopPersistWatch: (() => void) | null = null
+  let stopPanelZIndexWatch: (() => void) | null = null
 
   function fieldDefault(field: SettingsField): SettingValue | undefined {
     if (field.type === 'action') return undefined
@@ -429,14 +448,23 @@ export function createSettings(options: SettingsControllerOptions = {}): Setting
     { deep: true, flush: 'sync' }
   )
 
+  /** The panel level for this moment; see `SettingsControllerOptions.panelZIndex`. */
+  function currentPanelZIndex(): number {
+    const source = options.panelZIndex
+    return resolvePanelZIndex(typeof source === 'function' ? source() : source)
+  }
+
+  function applyPanelZIndex(value: number): void {
+    if (host) host.style.zIndex = String(value)
+  }
+
   function open(): void {
     if (isOpen.value || typeof document === 'undefined') return
 
     previousFocus = document.activeElement
     host = document.createElement('div')
     host.setAttribute('data-element-screenshot-settings', '')
-    host.style.cssText =
-      'position:fixed;inset:0;z-index:2147483647;pointer-events:none;color-scheme:normal;'
+    host.style.cssText = `position:fixed;inset:0;z-index:${currentPanelZIndex()};pointer-events:none;color-scheme:normal;`
     const shadow = host.attachShadow({ mode: 'open' })
     applyShadowStyles(shadow, options.styles ?? getDefaultSettingsStyles())
 
@@ -450,12 +478,24 @@ export function createSettings(options: SettingsControllerOptions = {}): Setting
       console.error('[element-screenshot/settings]', error)
     }
     app.mount(mountPoint)
+    // A plain number cannot move; only a function can be tied to something
+    // reactive, so only then is a watcher needed. Installed before onOpen runs,
+    // so a change made there is already reflected on the host.
+    if (typeof options.panelZIndex === 'function') {
+      stopPanelZIndexWatch = watch(
+        () => currentPanelZIndex(),
+        (value) => applyPanelZIndex(value),
+        { flush: 'sync' }
+      )
+    }
     isOpen.value = true
     options.onOpen?.()
   }
 
   function close(): void {
     if (!isOpen.value) return
+    stopPanelZIndexWatch?.()
+    stopPanelZIndexWatch = null
     if (app) {
       app.unmount()
       app = null

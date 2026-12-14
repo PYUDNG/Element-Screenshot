@@ -61,7 +61,7 @@ describe('settings schema', () => {
     expect(field).toMatchObject({
       key: 'ui.zIndex',
       default: 2_147_483_646,
-      min: 0,
+      min: 10,
       max: 2_147_483_647,
       step: 1
     })

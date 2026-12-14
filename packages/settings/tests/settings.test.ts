@@ -226,6 +226,65 @@ describe('settings controller', () => {
     settings.dispose()
   })
 
+  it('places the panel host at the CSS maximum by default', () => {
+    const settings = createSettings({ tabs })
+    settings.open()
+    const host = document.querySelector<HTMLElement>('[data-element-screenshot-settings]')
+    expect(host?.style.zIndex).toBe('2147483647')
+    settings.close()
+    settings.dispose()
+  })
+
+  it('takes the panel stacking level from the option', () => {
+    const settings = createSettings({ tabs, panelZIndex: 1_000 })
+    settings.open()
+    const host = document.querySelector<HTMLElement>('[data-element-screenshot-settings]')
+    expect(host?.style.zIndex).toBe('1000')
+    settings.close()
+    settings.dispose()
+  })
+
+  it('clamps an unusable panel level into the CSS range', () => {
+    const low = createSettings({ tabs, panelZIndex: -5 })
+    low.open()
+    expect(
+      document.querySelector<HTMLElement>('[data-element-screenshot-settings]')?.style.zIndex
+    ).toBe('0')
+    low.dispose()
+
+    const huge = createSettings({ tabs, panelZIndex: 9_999_999_999 })
+    huge.open()
+    expect(
+      document.querySelector<HTMLElement>('[data-element-screenshot-settings]')?.style.zIndex
+    ).toBe('2147483647')
+    huge.dispose()
+
+    const broken = createSettings({ tabs, panelZIndex: Number.NaN })
+    broken.open()
+    expect(
+      document.querySelector<HTMLElement>('[data-element-screenshot-settings]')?.style.zIndex
+    ).toBe('2147483647')
+    broken.dispose()
+  })
+
+  it('re-reads a panel level function while the panel is open', () => {
+    const settings = createSettings({
+      tabs,
+      panelZIndex: () => (settings.get('flag') === true ? 500 : 300)
+    })
+    settings.open()
+    const host = document.querySelector<HTMLElement>('[data-element-screenshot-settings]')
+    expect(host?.style.zIndex).toBe('300')
+
+    settings.set('flag', true)
+    expect(host?.style.zIndex).toBe('500')
+
+    settings.close()
+    // The watcher is gone with the panel; changing settings afterwards is safe.
+    settings.set('flag', false)
+    settings.dispose()
+  })
+
   it('survives storage failures', () => {
     const onStorageError = vi.fn()
     const settings = createSettings({

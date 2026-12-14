@@ -1,6 +1,7 @@
 import { DEFAULT_SHORTCUT } from '@element-screenshot/settings'
 import type { SettingsTab, SettingsValues } from '@element-screenshot/settings'
 import { isValidSiteRule } from '../core/site-policy'
+import { DEFAULT_UI_Z_INDEX, MIN_UI_Z_INDEX, MAX_UI_Z_INDEX } from '../ui/z-index'
 
 const validateRule = (value: string): string | null =>
   isValidSiteRule(value) ? null : 'app.site.invalidRule'
@@ -256,9 +257,9 @@ export function createSettingsTabs(): SettingsTab[] {
               key: 'ui.zIndex',
               label: 'app.field.zIndex',
               description: 'app.field.zIndexDesc',
-              default: 2147483646,
-              min: 0,
-              max: 2147483647,
+              default: DEFAULT_UI_Z_INDEX,
+              min: MIN_UI_Z_INDEX,
+              max: MAX_UI_Z_INDEX,
               step: 1,
               visible: isAdvanced
             }

@@ -12,10 +12,13 @@ All notable changes to this project are documented here. The format follows
   `ui.zIndex`, advanced settings, default `2147483646`). Page widgets, other
   userscripts and extension overlays all compete for the same layer; raising the
   value brings the picker, the floating button and the preview back on top,
-  lowering it stops them from covering something they should not. The value is one
-  number for the whole in-page layer (not the settings panel, which stays on top
-  regardless), is clamped to the CSS range, and only shows up while advanced
-  settings are on.
+  lowering it stops them from covering something it should not. The value is one
+  number for the whole in-page layer, is clamped to `10 … 2147483647`, and only
+  shows up while advanced settings are on. The settings panel follows it one
+  level above (capped at the CSS maximum), so it stays reachable instead of
+  sitting at a hard-coded level the user cannot relate to the rest of the script.
+  The settings package gained a neutral `panelZIndex` option for this; the panel
+  is still at `2147483647` unless a consumer says otherwise.
 
 ### Fixed
 

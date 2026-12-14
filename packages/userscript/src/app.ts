@@ -21,6 +21,7 @@ import { installFramePointerBridge } from './core/frame-bridge'
 import { enableSiteForUrl, isSiteEnabled } from './core/site-policy'
 import { createShotApp, UI_ROOT_ATTRIBUTE } from './ui/shot-app'
 import type { ShotApp } from './ui/shot-app'
+import { resolvePanelZIndex } from './ui/z-index'
 
 /** The capture UI lives in the top document; frames only run a helper. */
 export function startApp(): void {
@@ -57,7 +58,10 @@ export function startApp(): void {
     // The panel draws its accent from `primary` tokens (see `primary.css`); this
     // is the one value behind them. Re-read on every change, so picking a colour
     // repaints the open panel.
-    variables: (values) => ({ '--es-primary': String(values['ui.primary'] ?? '#2563eb') })
+    variables: (values) => ({ '--es-primary': String(values['ui.primary'] ?? '#2563eb') }),
+    // The panel sits one step above the in-page UI, so lowering the setting
+    // moves both instead of leaving the panel orphaned above a low overlay.
+    panelZIndex: () => resolvePanelZIndex(settings.get('ui.zIndex'))
   })
 
   // The General tab is the library's; it holds the language group and the reset
