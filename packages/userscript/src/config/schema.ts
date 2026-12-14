@@ -16,6 +16,23 @@ const validateRule = (value: string): string | null =>
  */
 const isAdvanced = (values: SettingsValues): boolean => values['ui.advanced'] === true
 
+/**
+ * One palette shared by every colour preference, so the accent and selection
+ * frame never drift apart. It is the union of the two lists they used to have.
+ * Both fields still accept any hex value typed or picked by hand.
+ */
+const COLOR_PRESETS = [
+  '#2563eb',
+  '#7c3aed',
+  '#0f766e',
+  '#16a34a',
+  '#b45309',
+  '#f59e0b',
+  '#dc2626',
+  '#be123c',
+  '#18181b'
+]
+
 export function createSettingsTabs(): SettingsTab[] {
   return [
     {
@@ -215,7 +232,7 @@ export function createSettingsTabs(): SettingsTab[] {
               label: 'app.field.primaryColor',
               description: 'app.field.primaryColorDesc',
               default: '#2563eb',
-              swatches: ['#2563eb', '#7c3aed', '#0f766e', '#b45309', '#be123c', '#18181b']
+              swatches: COLOR_PRESETS
             }
           ]
         },
@@ -229,7 +246,7 @@ export function createSettingsTabs(): SettingsTab[] {
               label: 'app.field.borderColor',
               description: 'app.field.borderColorDesc',
               default: '#2563eb',
-              swatches: ['#2563eb', '#16a34a', '#dc2626', '#f59e0b', '#18181b']
+              swatches: COLOR_PRESETS
             },
             {
               type: 'range',

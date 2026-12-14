@@ -75,6 +75,30 @@ describe('settings schema', () => {
     expect(field?.visible?.(basic) ?? true).toBe(true)
   })
 
+  it('gives the accent and frame colours the same preset palette', () => {
+    const palette = [
+      '#2563eb',
+      '#7c3aed',
+      '#0f766e',
+      '#16a34a',
+      '#b45309',
+      '#f59e0b',
+      '#dc2626',
+      '#be123c',
+      '#18181b'
+    ]
+    const accent = group('appearance', 'theme').fields.find((field) => field.key === 'ui.primary')
+    const frame = group('appearance', 'frame').fields.find(
+      (field) => field.key === 'capture.borderColor'
+    )
+    if (accent?.type !== 'color' || frame?.type !== 'color') {
+      throw new Error('colour fields are missing')
+    }
+    expect(accent.swatches).toEqual(palette)
+    expect(frame.swatches).toEqual(palette)
+    expect(new Set(accent.swatches).size).toBe(palette.length)
+  })
+
   it('offers the crosshair thickness as a 1–8 px slider next to the frame border', () => {
     const field = group('appearance', 'frame').fields.find(
       (item) => item.key === 'capture.crosshairWidth'

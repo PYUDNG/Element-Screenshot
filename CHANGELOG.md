@@ -42,6 +42,12 @@ All notable changes to this project are documented here. The format follows
   overscroll. Touch controls in the picker, result viewer and settings panel are
   enlarged on coarse pointers.
 
+### Changed
+
+- The accent color and the selection-frame color now share one preset palette:
+  the union of their previous swatch lists. Both fields still accept any color
+  picked or typed by hand.
+
 ### Fixed
 
 - A touch drag that the browser cancels (`pointercancel`) no longer leaves a
