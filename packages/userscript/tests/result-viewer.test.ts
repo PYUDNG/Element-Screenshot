@@ -23,6 +23,7 @@ function createApi(overrides: Partial<ShotState> = {}, values: Record<string, un
     input: 'mouse',
     pinching: false,
     resolving: false,
+    regionPending: false,
     ...overrides
   })
 

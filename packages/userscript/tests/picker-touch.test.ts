@@ -120,10 +120,17 @@ describe('touch picker', () => {
     expect(lastHover(onHover).index).toBe(2)
     window.addEventListener('click', page, true)
     try {
+      const cursorCalls = onCursor.mock.calls.length
+      const resolveCalls = resolve.mock.calls.length
       dispatch(pointer('pointerdown', 40, 60))
+      // The press itself must not move the target: the first finger of a pinch
+      // lands exactly like this and must leave an existing selection alone.
+      expect(onCursor.mock.calls.length).toBe(cursorCalls)
+      expect(resolve.mock.calls.length).toBe(resolveCalls)
+      dispatch(pointer('pointerup', 40, 60))
+      expect(onCursor.mock.calls.length).toBe(cursorCalls + 1)
       expect(onCursor).toHaveBeenLastCalledWith(40, 60)
       expect(resolve).toHaveBeenLastCalledWith(40, 60)
-      dispatch(pointer('pointerup', 40, 60))
       click(40, 60)
 
       // A touch tap only positions: no capture, and the page sees no click.
@@ -156,17 +163,19 @@ describe('touch picker', () => {
     expect(lastHover(onHover).index).toBe(2)
   })
 
-  it('draws a region with one finger and consumes the click that follows', () => {
+  it('waits for confirm after a touch drag, and consumes the click that follows', () => {
     useClock()
     const onSelect = vi.fn()
     const onRegionStart = vi.fn()
     const onRegionChange = vi.fn()
+    const onRegionReady = vi.fn()
     const onRegionEnd = vi.fn()
     const page = vi.fn()
     const picker = createPicker({
       onSelect,
       onRegionStart,
       onRegionChange,
+      onRegionReady,
       onRegionEnd
     })
     picker.start()
@@ -179,10 +188,17 @@ describe('touch picker', () => {
       dispatch(pointer('pointerup', 60, 60))
       click(60, 60)
 
+      // A touch region only becomes pending; it is not captured until the button.
+      expect(onRegionReady).toHaveBeenCalledWith({ left: 10, top: 10, width: 50, height: 50 })
+      expect(onRegionEnd).not.toHaveBeenCalled()
+      expect(onSelect).not.toHaveBeenCalled()
+      expect(picker.isActive).toBe(true)
+      expect(page).not.toHaveBeenCalled()
+
+      picker.confirm()
       expect(onRegionEnd).toHaveBeenCalledWith({ left: 10, top: 10, width: 50, height: 50 })
       expect(onSelect).not.toHaveBeenCalled()
       expect(picker.isActive).toBe(false)
-      expect(page).not.toHaveBeenCalled()
     } finally {
       window.removeEventListener('click', page, true)
     }
@@ -221,10 +237,14 @@ describe('touch picker', () => {
     const onCursor = vi.fn()
     const picker = createPicker({ onPinch, onPinchStep, onRegionStart, onRegionCancel, onCursor })
     picker.start()
+    const cursorCalls = onCursor.mock.calls.length
+    expect(onCursor).toHaveBeenLastCalledWith(
+      Math.round(window.innerWidth / 2),
+      Math.round(window.innerHeight / 2)
+    )
 
     dispatch(pointer('pointerdown', 50, 50, { pointerId: 1 }))
-    const cursorCalls = onCursor.mock.calls.length
-    expect(onCursor).toHaveBeenLastCalledWith(50, 50)
+    expect(onCursor.mock.calls.length).toBe(cursorCalls)
     dispatch(pointer('pointerdown', 150, 50, { pointerId: 2 }))
     expect(onPinch).toHaveBeenLastCalledWith(true)
     expect(onRegionStart).not.toHaveBeenCalled()
@@ -237,9 +257,8 @@ describe('touch picker', () => {
     expect(onPinchStep).toHaveBeenLastCalledWith(false)
     expect(onPinchStep).toHaveBeenCalledTimes(2)
 
-    // Pinching changes layers only: the position stays where the first finger was.
+    // Pinching changes layers only: the position stays where it was before the pinch.
     expect(onCursor.mock.calls.length).toBe(cursorCalls)
-    expect(onCursor).toHaveBeenLastCalledWith(50, 50)
 
     // Lifting one finger ends the pinch; the other one is ignored until it lifts.
     dispatch(pointer('pointerup', 100, 50, { pointerId: 2 }))
@@ -257,8 +276,16 @@ describe('touch picker', () => {
     const onPinchStep = vi.fn()
     const onRegionStart = vi.fn()
     const onRegionChange = vi.fn()
+    const onRegionReady = vi.fn()
     const onRegionEnd = vi.fn()
-    const picker = createPicker({ onPinch, onPinchStep, onRegionStart, onRegionChange, onRegionEnd })
+    const picker = createPicker({
+      onPinch,
+      onPinchStep,
+      onRegionStart,
+      onRegionChange,
+      onRegionReady,
+      onRegionEnd
+    })
     picker.start()
 
     dispatch(pointer('pointerdown', 50, 50, { pointerId: 1 }))
@@ -275,6 +302,10 @@ describe('touch picker', () => {
     expect(onPinchStep).not.toHaveBeenCalled()
 
     dispatch(pointer('pointerup', 100, 100, { pointerId: 1 }))
+    expect(onRegionReady).toHaveBeenCalledWith({ left: 50, top: 50, width: 50, height: 50 })
+    expect(onRegionEnd).not.toHaveBeenCalled()
+    expect(picker.isActive).toBe(true)
+    picker.confirm()
     expect(onRegionEnd).toHaveBeenCalledWith({ left: 50, top: 50, width: 50, height: 50 })
   })
 
@@ -303,6 +334,8 @@ describe('touch picker', () => {
     expect(onResolveChange).not.toHaveBeenCalled()
 
     dispatch(pointer('pointerdown', 100, 100))
+    expect(onResolveChange).not.toHaveBeenCalled()
+    dispatch(pointer('pointerup', 100, 100))
     expect(onResolveChange).toHaveBeenLastCalledWith(true)
     expect(picker.isResolving).toBe(true)
 
@@ -336,5 +369,92 @@ describe('touch picker', () => {
     expect(onPinchStep).not.toHaveBeenCalled()
     dispatch(pointer('pointermove', 150, 0, { pointerId: 2 }))
     expect(onPinchStep).toHaveBeenCalledWith(true)
+  })
+
+  it('leaves an already-positioned target alone when a new pinch starts', () => {
+    useClock()
+    const onCursor = vi.fn()
+    const onHover = vi.fn()
+    const onPinch = vi.fn()
+    const picker = createPicker({ onCursor, onHover, onPinch })
+    picker.start()
+    tap(40, 60)
+    expect(onCursor).toHaveBeenLastCalledWith(40, 60)
+    const cursorCalls = onCursor.mock.calls.length
+    const hoverCalls = onHover.mock.calls.length
+
+    // The first finger of the next pinch lands far away from the chosen point.
+    dispatch(pointer('pointerdown', 200, 200, { pointerId: 1 }))
+    dispatch(pointer('pointerdown', 300, 200, { pointerId: 2 }))
+    expect(onPinch).toHaveBeenLastCalledWith(true)
+    expect(onCursor.mock.calls.length).toBe(cursorCalls)
+    expect(onHover.mock.calls.length).toBe(hoverCalls)
+
+    dispatch(pointer('pointerup', 300, 200, { pointerId: 2 }))
+    dispatch(pointer('pointerup', 200, 200, { pointerId: 1 }))
+    expect(onCursor).toHaveBeenLastCalledWith(40, 60)
+  })
+
+  it('leaves region mode when the next touch starts, then positions a new element', () => {
+    useClock()
+    const stack = layers()
+    const onRegionReady = vi.fn()
+    const onRegionCancel = vi.fn()
+    const onRegionEnd = vi.fn()
+    const onSelect = vi.fn()
+    const picker = createPicker({
+      onRegionReady,
+      onRegionCancel,
+      onRegionEnd,
+      onSelect,
+      resolve: () => stack
+    })
+    picker.start()
+    dispatch(pointer('pointerdown', 10, 10))
+    dispatch(pointer('pointermove', 60, 60))
+    dispatch(pointer('pointerup', 60, 60))
+    expect(onRegionReady).toHaveBeenCalledWith({ left: 10, top: 10, width: 50, height: 50 })
+    expect(onRegionCancel).not.toHaveBeenCalled()
+
+    dispatch(pointer('pointerdown', 200, 200))
+    expect(onRegionCancel).toHaveBeenCalledTimes(1)
+    dispatch(pointer('pointerup', 200, 200))
+    click(200, 200)
+    picker.confirm()
+    expect(onRegionEnd).not.toHaveBeenCalled()
+    expect(onSelect).toHaveBeenCalledWith(expect.objectContaining({ element: stack[2]?.element }))
+  })
+
+  it('swallows the click that follows the release of a long-press gesture', () => {
+    useClock()
+    const page = vi.fn()
+    const picker = createPicker()
+    window.addEventListener('click', page, true)
+    try {
+      picker.armClickAfterRelease()
+      // The long press opened settings while the finger was still down; the
+      // picker is idle by the time the finger lifts.
+      dispatch(pointer('pointerup', 10, 10))
+      click(10, 10)
+      expect(page).not.toHaveBeenCalled()
+    } finally {
+      window.removeEventListener('click', page, true)
+    }
+  })
+
+  it('swallows a long-press release click that lands on our own UI', () => {
+    useClock()
+    const page = vi.fn()
+    // Every click is reported as a UI event, as it would be inside the settings panel.
+    const picker = createPicker({ isUiEvent: () => true })
+    window.addEventListener('click', page, true)
+    try {
+      picker.armClickAfterRelease()
+      dispatch(pointer('pointerup', 10, 10))
+      click(10, 10)
+      expect(page).not.toHaveBeenCalled()
+    } finally {
+      window.removeEventListener('click', page, true)
+    }
   })
 })

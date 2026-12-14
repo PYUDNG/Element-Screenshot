@@ -267,12 +267,12 @@ const canGoDeeper = computed(() => (state.hover?.depth ?? 1) < (state.hover?.tot
       @wheel.stop
     >
       <template v-if="touchInput">
-        <div class="flex w-full flex-wrap items-center gap-2">
-          <span class="flex items-center gap-1.5 font-medium">
-            <CameraIcon :size="14" class="text-primary-600 dark:text-primary-400" />
-            {{ t('app.hint.pickTitle') }}
+        <div class="grid w-full grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
+          <span class="flex min-w-0 items-center gap-1.5 font-medium">
+            <CameraIcon :size="14" class="shrink-0 text-primary-600 dark:text-primary-400" />
+            <span class="truncate">{{ t('app.hint.pickTitle') }}</span>
           </span>
-          <div class="flex items-center gap-1">
+          <div class="flex items-center gap-1 justify-self-center">
             <button
               type="button"
               class="flex h-11 w-11 items-center justify-center rounded-lg border border-zinc-300 text-zinc-600 transition-colors hover:bg-zinc-100 disabled:opacity-40 dark:border-zinc-600 dark:text-zinc-300 dark:hover:bg-zinc-800"
@@ -299,8 +299,8 @@ const canGoDeeper = computed(() => (state.hover?.depth ?? 1) < (state.hover?.tot
           </div>
           <button
             type="button"
-            class="ml-auto inline-flex h-11 shrink-0 items-center gap-1.5 rounded-lg border border-primary-600 bg-primary-600 px-3 text-xs font-medium text-white transition-colors hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-40"
-            :disabled="state.resolving || !state.hover"
+            class="inline-flex h-11 shrink-0 items-center justify-self-end gap-1.5 rounded-lg border border-primary-600 bg-primary-600 px-3 text-xs font-medium text-white transition-colors hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-40"
+            :disabled="state.resolving || (!state.hover && !state.regionPending)"
             :aria-label="t('app.action.capture')"
             :title="t('app.action.capture')"
             @click="app.confirm()"
@@ -322,7 +322,13 @@ const canGoDeeper = computed(() => (state.hover?.depth ?? 1) < (state.hover?.tot
           <span
             class="min-w-0 flex-1 text-center text-[10px] leading-4 text-zinc-500 dark:text-zinc-400"
           >
-            {{ state.marquee ? t('app.hint.touchRegion') : t('app.hint.touchPick') }}
+            {{
+              state.regionPending
+                ? t('app.hint.touchRegionReady')
+                : state.marquee
+                  ? t('app.hint.touchRegion')
+                  : t('app.hint.touchPick')
+            }}
           </span>
           <button
             type="button"

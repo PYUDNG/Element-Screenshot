@@ -29,6 +29,7 @@ function createApi(
     input: 'mouse',
     pinching: false,
     resolving: false,
+    regionPending: false,
     ...state
   })
 
@@ -45,6 +46,7 @@ function createApi(
     cycleScroll: vi.fn(),
     confirm: vi.fn(),
     selectPage: vi.fn(),
+    suppressClickAfterRelease: vi.fn(),
     copy: vi.fn(async () => {}),
     save: vi.fn(async () => {}),
     usePreviewFallback: vi.fn(),
@@ -315,5 +317,35 @@ describe('touch picker layout', () => {
     const touchWrapper = mount(PickerOverlay, { props: { app: touch } })
     const surface = touchWrapper.get('[data-element-screenshot-pick-surface]')
     expect(surface.classes()).toContain('touch-none')
+  })
+
+  it('keeps the capture button available for a pending touch region', async () => {
+    const app = createApi({
+      input: 'touch',
+      marquee: { left: 10, top: 10, width: 120, height: 80 },
+      regionPending: true
+    })
+    const wrapper = mount(PickerOverlay, { props: { app } })
+    const capture = wrapper.get('button[aria-label="app.action.capture"]')
+
+    expect(capture.attributes('disabled')).toBeUndefined()
+    expect(wrapper.text()).toContain('app.hint.touchRegionReady')
+    await capture.trigger('click')
+    expect(app.confirm).toHaveBeenCalled()
+  })
+
+  it('centres the layer stepper in the touch bar', () => {
+    const app = createApi({
+      input: 'touch',
+      hover: hover(),
+      box: { left: 0, top: 0, width: 768, height: 1321 }
+    })
+    const wrapper = mount(PickerOverlay, { props: { app } })
+    const stepper = wrapper.get('button[aria-label="app.hint.shallower"]').element.parentElement
+
+    expect(stepper?.className).toContain('justify-self-center')
+    expect(stepper?.parentElement?.className).toContain(
+      'grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]'
+    )
   })
 })

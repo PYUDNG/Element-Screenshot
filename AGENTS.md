@@ -276,10 +276,10 @@ Greasyfork 要求非压缩代码，因此用户脚本构建保持 `minify: false
 
 ### 触屏（未发版）
 
-- 行为看 `event.pointerType`，布局看最近一次输入（`state.input`），别用 UA 嗅探；`(any-pointer: coarse)` 只做设置面板静态尺寸。两段式：轻触只定位（`pointerdown` 更新 cursor + refresh，同点 `keepIndex`），`click` 吞掉；触屏底栏「截图」「整页」只在 `state.input==='touch'` 渲染（桌面不显示）；鼠标仍 hover + click；开着 `pointerPassthrough` 触屏也显示选择面。
-- 框选一指挥动；`pointercancel` 丢弃 drag；`endDrag` 在 `stop()` **之后** arm 500ms 的 `suppressClick`。捏合：两指须在 200ms 内落下且第一指未动，指距 1.2 倍一步（默认张开→外层到 `<html>`，`picker.invertPinch` 反向），顶部半透明层数 chip 300ms 淡出；解析中禁用层级/截图。
-- 长按 FAB（touch/pen，600ms，移动 >4px 取消）开设置，**松手后在 click 里**打开（600ms 回退定时器），否则 click 会落到刚弹出的面板上；进度环 `.es-hold-ring`。选择面 `touch-action:none`；ResultViewer 根 `touch-none`；设置面板 `main` `touch-pan-y overscroll-contain`、header/footer/backdrop `touch-none`。
-- 细节与实测见 `docs/touch.md`；测试 `picker-touch`/`fab-touch`/`picker-overlay`。
+- 行为看 `event.pointerType`，布局看最近一次输入（`state.input`），别用 UA 嗅探；`(any-pointer: coarse)` 只做设置面板静态尺寸。两段式：`pointerdown` 只 startDrag，**抬起时**才定位（否则双指第一根落下就改目标；同点 `keepIndex`），`click` 吞掉；触屏框选松开后是 pending（`onRegionReady`/`state.regionPending`），点「截图」才 `onRegionEnd`，桌面鼠标仍松手即截。底栏「截图」「整页」只在 `state.input==='touch'` 渲染；步进器用 3 列 grid 居中。
+- 框选一指挥动；`pointercancel` 丢弃 drag；鼠标 `endDrag` 在 `stop()` **之后** arm 500ms `suppressClick`。捏合：两指须在 200ms 内落下且第一指未动，指距 1.2 倍一步（默认张开→外层到 `<html>`，`picker.invertPinch` 反向），顶部半透明层数 chip 300ms 淡出；解析中禁用层级/截图。
+- 长按 FAB（touch/pen，600ms，移动 >4px 取消）**到点立即** `openSettings()`；用 picker `armClickAfterRelease()` 在抬起的 pointerup 上 arm 500ms `suppressClick` 吞掉松手 click。进度环 `.es-hold-ring`。选择面 `touch-action:none`；ResultViewer 根 `touch-none`；设置面板 `main` `touch-pan-y overscroll-contain`、header/footer/backdrop `touch-none`。
+- 细节见 `docs/touch.md`。
 
 ### 设置面板结构（0.9.0 之后）
 

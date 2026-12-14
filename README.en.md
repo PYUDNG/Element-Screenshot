@@ -119,8 +119,8 @@ Once the picker is open, the touch layout takes over:
 - **Tap the page** to position the target: the frame moves under your finger but nothing captures yet. Tapping the same spot again keeps the chosen layer; tapping elsewhere restarts at the innermost element.
 - **Bar controls**: the 44px `−` / `+` buttons step through the stack (the `3/6` readout is current/total), then **Capture** confirms. **Full page** captures the whole document.
 - **Pinch**: with two fingers landing within ~0.2 s of each other, spread to walk outward and pinch to walk inward. Spreading all the way reaches `<html>` (the full-page root). Turn on Settings → Capture → Selector → “Reverse picker pinch direction” to flip it. A semi-transparent layer chip at the top shows the depth while pinching.
-- **Drag** one finger to select a region and release to capture. The page does not scroll while picking (same as the desktop wheel being intercepted); scroll to the target before picking.
-- **Settings**: long-press the floating button for about 0.6 s (a ring fills around it, and its size stays the same); a short tap still opens the picker. This is the in-page settings entry for mobile browsers.
+- **Drag** one finger to select a region: the region stays visible after you lift, and **Capture** confirms it before rendering (the same two-step flow as picking an element). The page does not scroll while picking (same as the desktop wheel being intercepted); scroll to the target before picking.
+- **Settings**: long-press the floating button for about 0.6 s — settings open as soon as the threshold is reached, without waiting for your finger to lift. A ring fills while holding and the button keeps its size; the release click is swallowed so it cannot hit the panel. A short tap still opens the picker. This is the in-page settings entry for mobile browsers.
 - The touch layout also adds 44px close/stepper buttons and a short touch hint. With a mouse the original desktop layout and hover + click flow are unchanged.
 
 ### Settings

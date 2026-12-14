@@ -118,7 +118,8 @@ export class ShotApp implements ShotAppApi {
     viewport: { width: 0, height: 0 },
     input: 'mouse',
     pinching: false,
-    resolving: false
+    resolving: false,
+    regionPending: false
   })
 
   private readonly picker: ElementPicker
@@ -172,8 +173,13 @@ export class ShotApp implements ShotAppApi {
       onRegionStart: () => this.handleRegionStart(),
       onRegionChange: (rect) => this.handleRegionChange(rect),
       onRegionEnd: (rect) => this.handleRegion(rect),
+      onRegionReady: (rect) => {
+        this.state.marquee = rect
+        this.state.regionPending = true
+      },
       onRegionCancel: () => {
         this.state.marquee = null
+        this.state.regionPending = false
       },
       onPinch: (active) => {
         this.state.pinching = active
@@ -353,6 +359,7 @@ export class ShotApp implements ShotAppApi {
     this.state.captureSize = null
     this.state.pinching = false
     this.state.resolving = false
+    this.state.regionPending = false
     this.setPreviewUrl(null)
   }
 
@@ -372,6 +379,11 @@ export class ShotApp implements ShotAppApi {
   /** Capture the whole document, the same action as Ctrl+A. */
   selectPage(): void {
     this.picker.selectPage()
+  }
+
+  /** Swallow the click a long press produces when its finger finally lifts. */
+  suppressClickAfterRelease(): void {
+    this.picker.armClickAfterRelease()
   }
 
   async copy(): Promise<void> {
@@ -676,6 +688,7 @@ export class ShotApp implements ShotAppApi {
     this.state.mode = 'selected'
     this.state.hover = null
     this.state.marquee = null
+    this.state.regionPending = false
     this.state.box = target.box
     this.state.capturing = true
     this.state.ready = false
@@ -710,6 +723,7 @@ export class ShotApp implements ShotAppApi {
     this.state.hover = null
     this.state.box = null
     this.state.marquee = null
+    this.state.regionPending = false
   }
 
   private handleRegionChange(rect: TargetBox): void {
@@ -723,6 +737,7 @@ export class ShotApp implements ShotAppApi {
     this.state.mode = 'selected'
     this.state.hover = null
     this.state.marquee = null
+    this.state.regionPending = false
     this.state.box = box
     this.state.capturing = true
     this.state.ready = false
@@ -940,6 +955,7 @@ export class ShotApp implements ShotAppApi {
     this.state.hover = null
     this.state.box = null
     this.state.marquee = null
+    this.state.regionPending = false
     this.state.capturing = false
     this.state.ready = false
     this.state.error = null

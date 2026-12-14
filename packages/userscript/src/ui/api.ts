@@ -71,6 +71,8 @@ export interface ShotState {
   pinching: boolean
   /** The layer under the point is still being resolved (a frame bridge answer). */
   resolving: boolean
+  /** A touch-drawn region is waiting for the capture button. */
+  regionPending: boolean
 }
 
 export interface ShotAppApi {
@@ -88,6 +90,8 @@ export interface ShotAppApi {
   confirm(): void
   /** Capture the whole document, the same action as Ctrl+A. */
   selectPage(): void
+  /** Swallow the click a long press produces when its finger finally lifts. */
+  suppressClickAfterRelease(): void
   copy(): Promise<void>
   save(): Promise<void>
   /**

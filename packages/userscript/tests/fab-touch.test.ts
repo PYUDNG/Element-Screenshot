@@ -22,7 +22,8 @@ function createApi() {
     viewport: { width: 1200, height: 800 },
     input: 'mouse',
     pinching: false,
-    resolving: false
+    resolving: false,
+    regionPending: false
   })
   const open = vi.fn()
   const api = {
@@ -35,7 +36,8 @@ function createApi() {
     startPicker: vi.fn(),
     cancel: vi.fn(),
     setFabPosition: vi.fn(),
-    repositionFab: vi.fn()
+    repositionFab: vi.fn(),
+    suppressClickAfterRelease: vi.fn()
   }
   return { state, api: api as unknown as ShotAppApi, open, raw: api }
 }
@@ -103,7 +105,7 @@ function mountFab() {
 }
 
 describe('floating button long press', () => {
-  it('opens settings after a touch hold, and not the picker', async () => {
+  it('opens settings as soon as the hold threshold is reached', async () => {
     const { button, open, raw, wrapper } = mountFab()
 
     button.dispatchEvent(pointer('pointerdown', 120, 120))
@@ -111,13 +113,15 @@ describe('floating button long press', () => {
     expect(wrapper.find('[data-hold-ring]').exists()).toBe(true)
     expect(raw.startPicker).not.toHaveBeenCalled()
 
+    // The finger is still down: settings open now, not on release.
     fireTimers()
-    button.dispatchEvent(pointer('pointerup', 120, 120))
-    click(button)
-
     expect(open).toHaveBeenCalledTimes(1)
     expect(raw.cancel).toHaveBeenCalled()
+    expect(raw.suppressClickAfterRelease).toHaveBeenCalledTimes(1)
     expect(raw.startPicker).not.toHaveBeenCalled()
+
+    button.dispatchEvent(pointer('pointerup', 120, 120))
+    expect(open).toHaveBeenCalledTimes(1)
     wrapper.unmount()
   })
 
@@ -149,19 +153,6 @@ describe('floating button long press', () => {
     expect(raw.setFabPosition).toHaveBeenLastCalledWith(100, 100, true)
     expect(raw.startPicker).not.toHaveBeenCalled()
     expect(open).not.toHaveBeenCalled()
-    wrapper.unmount()
-  })
-
-  it('opens settings if the release never produces a click', () => {
-    const { button, open, wrapper } = mountFab()
-
-    button.dispatchEvent(pointer('pointerdown', 120, 120))
-    fireTimers()
-    button.dispatchEvent(pointer('pointerup', 120, 120))
-    expect(open).not.toHaveBeenCalled()
-
-    fireTimers()
-    expect(open).toHaveBeenCalledTimes(1)
     wrapper.unmount()
   })
 

@@ -10,10 +10,12 @@ All notable changes to this project are documented here. The format follows
 
 - Touch support for the in-page UI. The active input is chosen per pointer
   event, so a hybrid touch laptop follows the finger when the screen is touched.
-  The picker gets a touch layout: a tap positions the box without capturing,
-  44px `−` / `+` buttons walk the element stack, and a capture button confirms
-  the current layer; a full-page button sits next to Close. Mouse layouts are
-  unchanged and still select by hovering and clicking.
+  The picker gets a touch layout: a tap positions the box on release without
+  capturing, 44px `−` / `+` buttons (centred horizontally in the bar) walk the
+  element stack, and a capture button confirms the current layer. A region
+  dragged with one finger is kept selected and waits for the same Capture button;
+  a full-page button sits next to Close. Mouse layouts are unchanged and still
+  select by hovering and clicking.
 - Two-finger pinch changes the picker layer. Both fingers have to land within
   200 ms of each other (and before the first one starts a region); a later finger
   is ignored. Each 20% change in finger distance is one layer step. By default
@@ -22,9 +24,12 @@ All notable changes to this project are documented here. The format follows
   (**Capture → Selector → Reverse picker pinch direction**) reverses this. A
   semi-transparent chip at the top shows the depth while pinching.
 - Long-press the floating button (touch or pen, 0.6 s) to open the in-page
-  settings. A ring fills while holding and the button keeps its size; a short
-  tap still opens the picker. The userscript menu is not reliably reachable on
-  mobile browsers, so this is the touch entry point to settings.
+  settings as soon as the threshold is reached, without waiting for the finger
+  to lift. A ring fills while holding and the button keeps its size; the click
+  produced when the finger finally lifts is swallowed so it cannot hit the panel
+  that is now under it. A short tap still opens the picker. The userscript menu
+  is not reliably reachable on mobile browsers, so this is the touch entry point
+  to settings.
 - Touch gestures no longer scroll what is behind the script: the picker surface
   blocks page scrolling while picking, the result viewer no longer lets a drag
   on its backdrop scroll the page, and the settings panel contains its own
@@ -41,6 +46,12 @@ All notable changes to this project are documented here. The format follows
   point.
 - A touch tap no longer selects whichever element happened to sit at the
   viewport centre; touch taps only position the picker.
+- Starting a new pinch no longer moves the already-positioned target. Touch
+  positioning now happens when the finger lifts (or a tiny drag settles) instead
+  of on `pointerdown`, so the first finger of a pinch cannot re-position the
+  picker before the second finger arrives.
+- A touch-drawn region no longer starts rendering the moment the finger lifts; it
+  stays selected until Capture is pressed. Mouse drags still capture on release.
 
 ## [0.10.0] - 2026-12-14
 

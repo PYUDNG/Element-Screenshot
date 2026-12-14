@@ -107,8 +107,8 @@ After selection:
 
 - Tap the page to position the target (no capture yet), use the `−` / `+` buttons to change layer, then tap **Capture**; **Full page** is the same as `Ctrl+A`.
 - With two fingers down at the same time, spread to walk outward (all the way to `<html>`, the whole page) and pinch to walk inward. Turn on Settings → Capture → Selector → “Reverse picker pinch direction” to flip it. A semi-transparent layer chip shows the depth while pinching.
-- One-finger drag still selects a region; the page does not scroll while picking, so scroll to the target first.
-- Long-press the floating button for about 0.6 s to open settings (a ring fills around it; its size stays the same). A short tap still opens the picker, and this is the settings entry on mobile browsers.
+- One-finger drag selects a region; after you lift, the region stays selected until you tap Capture. The page does not scroll while picking, so scroll to the target first.
+- Long-press the floating button for about 0.6 s; settings open as soon as the threshold is reached (no need to lift; a ring fills around it and its size stays the same). A short tap still opens the picker, and this is the settings entry on mobile browsers.
 - Touch and mouse layouts follow the last input automatically; mouse hover + click is unchanged.
 
 ### Settings

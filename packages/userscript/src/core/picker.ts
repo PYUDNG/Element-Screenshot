@@ -22,6 +22,8 @@ export interface ElementPickerOptions {
   onRegionStart?: () => void
   onRegionChange?: (rect: TargetBox) => void
   onRegionEnd?: (rect: TargetBox) => void
+  /** A touch-drawn region is ready; it waits for confirm() instead of capturing. */
+  onRegionReady?: (rect: TargetBox) => void
   onRegionCancel?: () => void
   /** A two-finger pinch started (true) or ended (false). */
   onPinch?: (active: boolean) => void
@@ -131,6 +133,8 @@ export class ElementPicker {
   /** A click arriving after a drag, and how long it may still be consumed. */
   private suppressClick = false
   private suppressClickUntil = 0
+  /** Also swallow that click when it lands on our own UI (long-press release). */
+  private suppressUiClick = false
   private previousCursor = ''
   private previousCursorPriority = ''
   private previousUserSelect = ''
@@ -145,6 +149,10 @@ export class ElementPicker {
   /** The last pointer event was a touch, so its click must not select. */
   private touchInput = false
   private resolving = false
+  /** A touch-drawn region waiting for the capture button. */
+  private pendingRegion: TargetBox | null = null
+  /** Swallow the click produced when the finger holding a long press lifts. */
+  private suppressClickAfterRelease = false
 
   constructor(private readonly options: ElementPickerOptions) {
     dispatchTo = (event) => this.handleEvent(event)
@@ -207,9 +215,12 @@ export class ElementPicker {
     this.drag = null
     this.suppressClick = false
     this.suppressClickUntil = 0
+    this.suppressUiClick = false
     this.touches.clear()
     this.primaryTouch = null
     this.pinch = null
+    this.pendingRegion = null
+    this.suppressClickAfterRelease = false
     this.setResolving(false)
 
     const rootStyle = (native.document.documentElement ?? document.documentElement).style
@@ -239,8 +250,10 @@ export class ElementPicker {
     this.drag = null
     this.suppressClick = false
     this.suppressClickUntil = 0
+    this.suppressUiClick = false
     this.touches.clear()
     this.primaryTouch = null
+    this.pendingRegion = null
     this.endPinch()
     this.setResolving(false)
 
@@ -300,7 +313,24 @@ export class ElementPicker {
    */
   confirm(): void {
     if (!this.active || this.resolving) return
+    if (this.pendingRegion) {
+      const rect = this.pendingRegion
+      this.pendingRegion = null
+      this.stop()
+      this.options.onRegionEnd?.(rect)
+      return
+    }
     this.selectCurrent()
+  }
+
+  /**
+   * Swallow the click produced when the finger that started a long-press lifts.
+   * The press has already opened settings under that finger, so the release
+   * click must not land on the panel. The click is armed when the release
+   * pointerup arrives, not at press time (the finger may stay down for a while).
+   */
+  armClickAfterRelease(): void {
+    this.suppressClickAfterRelease = true
   }
 
   /** Capture the whole document, the same path as Ctrl+A. */
@@ -408,9 +438,11 @@ export class ElementPicker {
   }
 
   /**
-   * A finger landed on the pick surface. The first one positions the picker; a
-   * second one within {@link PINCH_JOIN_MS} starts a pinch. A later or additional
-   * finger is ignored until the screen is clear again.
+   * A finger landed on the pick surface. The first one only starts the gesture:
+   * positioning waits until the finger lifts without moving, because the first
+   * finger of a pinch must not move the already-chosen target. A second finger
+   * within {@link PINCH_JOIN_MS} starts a pinch; a later or additional finger is
+   * ignored until the screen is clear again.
    */
   private handleTouchDown(event: PointerEvent): void {
     if (this.pinch) return
@@ -427,16 +459,53 @@ export class ElementPicker {
     }
     if (this.touches.size > 1) return
 
-    const point = { x: event.clientX, y: event.clientY }
+    // A new gesture leaves region mode; the layers are gone until the tap lands.
+    this.clearPendingRegion()
+    this.primaryTouch = event.pointerId
+    this.touchDownAt = Date.now()
+    this.startDrag(event)
+  }
+
+  private clearPendingRegion(): void {
+    if (!this.pendingRegion) return
+    this.pendingRegion = null
+    this.stack = []
+    this.index = 0
+    this.options.onRegionCancel?.()
+  }
+
+  /** Position the picker at a tap point, keeping the chosen layer when it is the same spot. */
+  private positionTouch(point: Point): void {
     const samePoint =
       this.stack.length > 0 &&
       Math.hypot(this.cursor.x - point.x, this.cursor.y - point.y) <= TOUCH_REPOSITION_SLOP
-    this.primaryTouch = event.pointerId
-    this.touchDownAt = Date.now()
     this.cursor = point
     this.options.onCursor?.(point.x, point.y)
     this.refresh(samePoint)
-    this.startDrag(event)
+  }
+
+  /**
+   * End a single-finger touch gesture. A tap positions the picker; a drag that
+   * draws a region becomes pending and waits for confirm(); a tiny drag is
+   * treated like a tap so a little jitter still positions the picker.
+   */
+  private finishTouchDrag(event: PointerEvent): void {
+    const drag = this.drag
+    if (!drag) return
+    this.updateDrag(event)
+    this.drag = null
+    if (!drag.moved) {
+      this.positionTouch(drag.start)
+      return
+    }
+    const rect = regionFromPoints(drag.start, drag.current, this.viewport())
+    if (!isCaptureRegion(rect)) {
+      this.options.onRegionCancel?.()
+      this.positionTouch(drag.start)
+      return
+    }
+    this.pendingRegion = rect
+    this.options.onRegionReady?.(rect)
   }
 
   private startPinch(): void {
@@ -522,6 +591,7 @@ export class ElementPicker {
     this.stop()
     this.suppressClick = true
     this.suppressClickUntil = Date.now() + CLICK_SUPPRESS_MS
+    this.suppressUiClick = false
     if (isCaptureRegion(rect)) this.options.onRegionEnd?.(rect)
     else this.options.onRegionCancel?.()
     return true
@@ -598,10 +668,19 @@ export class ElementPicker {
     }
     // A mouse press while fingers are still on the surface is not a new gesture.
     if (this.touches.size > 0) return
+    this.clearPendingRegion()
     this.startDrag(event as MouseEvent)
   }
 
   private readonly handlePointerUp = (event: Event): void => {
+    if (this.suppressClickAfterRelease) {
+      this.suppressClickAfterRelease = false
+      this.suppressClick = true
+      this.suppressClickUntil = Date.now() + CLICK_SUPPRESS_MS
+      // The release happens over the panel that the long press just opened, so
+      // this click is our UI's area — it still belongs to the gesture.
+      this.suppressUiClick = true
+    }
     if (!this.active) return
     const pointerType = this.pointerTypeOf(event)
     if (pointerType === 'touch') {
@@ -617,7 +696,7 @@ export class ElementPicker {
       }
       if (pointer.pointerId !== this.primaryTouch) return
       this.primaryTouch = null
-      this.endDrag(pointer)
+      this.finishTouchDrag(pointer)
       return
     }
     if (pointerType) this.touchInput = false
@@ -629,6 +708,7 @@ export class ElementPicker {
   }
 
   private readonly handlePointerCancel = (event: PointerEvent): void => {
+    if (this.suppressClickAfterRelease) this.suppressClickAfterRelease = false
     if (!this.active) return
     if (this.pointerTypeOf(event) === 'touch') {
       this.touchInput = true
@@ -644,18 +724,19 @@ export class ElementPicker {
   }
 
   private readonly handleClick = (event: MouseEvent): void => {
-    // A click on our own bar belongs to the control that was clicked, never to
-    // the picker (or to the click that a just-finished drag is suppressing).
-    if (this.isUi(event)) return
     if (this.suppressClick) {
       const fresh = Date.now() <= this.suppressClickUntil
+      const consume = fresh && (this.suppressUiClick || !this.isUi(event))
       this.suppressClick = false
-      if (fresh) {
+      this.suppressUiClick = false
+      if (consume) {
         event.preventDefault()
         event.stopImmediatePropagation()
         return
       }
     }
+    // A click on our own bar belongs to the control that was clicked.
+    if (this.isUi(event)) return
     if (!this.active) return
     // A touch tap only positions the picker; the touch UI has an explicit
     // capture button. Its click must still not reach the page.

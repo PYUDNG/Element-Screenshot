@@ -57,12 +57,8 @@ let moved = false
 let suppressClick = false
 /** Hold this long and the press becomes the in-page settings entry. */
 const LONG_PRESS_MS = 600
-/** Fallback for a release whose click never arrives; a click normally beats it. */
-const SETTINGS_CLICK_GRACE_MS = 600
 let holdTimer: number | null = null
-let settingsTimer: number | null = null
 let longPressFired = false
-let settingsPending = false
 
 function clearHoldTimer(): void {
   if (holdTimer !== null) {
@@ -71,14 +67,10 @@ function clearHoldTimer(): void {
   }
 }
 
-function clearSettingsTimer(): void {
-  if (settingsTimer !== null) {
-    native.clearTimeout(settingsTimer)
-    settingsTimer = null
-  }
-}
-
 function openSettings(): void {
+  // The finger is still down; arm the picker's early click listener so the
+  // release click cannot land on the panel that is about to appear under it.
+  props.app.suppressClickAfterRelease()
   props.app.cancel()
   props.app.settings.open()
 }
@@ -112,7 +104,6 @@ onMounted(() => {
 
 onUnmounted(() => {
   clearHoldTimer()
-  clearSettingsTimer()
   pointerId = null
   holding.value = false
   native.removeEventListener(window, 'pointermove', handlePointerMove)
@@ -130,17 +121,16 @@ function onPointerDown(event: PointerEvent): void {
   startTop = state.fab.top
   moved = false
   longPressFired = false
-  settingsPending = false
   suppressClick = false
   dragging.value = true
   clearHoldTimer()
-  clearSettingsTimer()
   if (event.pointerType === 'touch' || event.pointerType === 'pen') {
     holding.value = true
     holdTimer = native.setTimeout(() => {
       holdTimer = null
       if (pointerId !== event.pointerId || moved) return
       longPressFired = true
+      holding.value = false
       if (typeof navigator.vibrate === 'function') {
         try {
           navigator.vibrate(10)
@@ -148,6 +138,8 @@ function onPointerDown(event: PointerEvent): void {
           // Vibration is best effort only.
         }
       }
+      // Wait no longer for the release: open as soon as the threshold is met.
+      openSettings()
     }, LONG_PRESS_MS)
   }
   event.preventDefault()
@@ -169,7 +161,7 @@ function onPointerMove(event: PointerEvent): void {
   props.app.setFabPosition(startLeft + deltaX, startTop + deltaY, false)
 }
 
-function finishPointer(event: PointerEvent, cancelled: boolean): void {
+function finishPointer(event: PointerEvent): void {
   if (pointerId !== event.pointerId) return
   pointerId = null
   dragging.value = false
@@ -178,20 +170,6 @@ function finishPointer(event: PointerEvent, cancelled: boolean): void {
   if (longPressFired) {
     longPressFired = false
     moved = false
-    if (!cancelled) {
-      // Open on the click so the release cannot fall onto the panel that just
-      // appeared. If the browser sends no click, the timer opens it anyway.
-      suppressClick = true
-      settingsPending = true
-      clearSettingsTimer()
-      settingsTimer = native.setTimeout(() => {
-        settingsTimer = null
-        if (!settingsPending) return
-        settingsPending = false
-        suppressClick = false
-        openSettings()
-      }, SETTINGS_CLICK_GRACE_MS)
-    }
     return
   }
   if (moved) {
@@ -204,23 +182,14 @@ function finishPointer(event: PointerEvent, cancelled: boolean): void {
 }
 
 function onPointerUp(event: PointerEvent): void {
-  finishPointer(event, false)
+  finishPointer(event)
 }
 
 function onPointerCancel(event: PointerEvent): void {
-  finishPointer(event, true)
+  finishPointer(event)
 }
 
-function onClick(event: MouseEvent): void {
-  if (settingsPending) {
-    settingsPending = false
-    suppressClick = false
-    clearSettingsTimer()
-    event.preventDefault()
-    event.stopPropagation()
-    openSettings()
-    return
-  }
+function onClick(): void {
   if (suppressClick) {
     suppressClick = false
     return
