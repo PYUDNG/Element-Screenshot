@@ -190,7 +190,7 @@ const zhTW: LocaleDefinition = {
         zIndexDesc:
           '腳本在頁面內的全部浮層（懸浮按鈕、選擇器、渲染提示、結果預覽、訊息提示）共用的 z-index。被頁面或其他腳本的浮層蓋住時調高，蓋住頁面內容時調低，最大 2147483647；設定面板固定在最上層，不受此值影響。',
         advanced: '進階設定',
-        advancedDesc: '顯示偏技術向的設定項目，例如 iframe 深度與展開內部捲動區域。',
+        advancedDesc: '顯示偏技術向的設定項目，例如 iframe 深度、展開內部捲動區域和介面層級。',
         fabShow: '顯示懸浮按鈕',
         fabShowDesc: '在頁面邊緣顯示可拖曳的截圖按鈕。',
         fabSize: '懸浮按鈕尺寸',
