@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-14
+
 ### Added
 
 - The script's own overlay has an adjustable z-index (**Appearance → Layering**,

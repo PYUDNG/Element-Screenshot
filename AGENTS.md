@@ -15,17 +15,17 @@
 
 - 公开名称：**Element Screenshot**
 - 仓库：<https://github.com/PYUDNG/Element-Screenshot>
-- 当前版本：`0.9.2`（防盗链图片修复）
-- 当前 tag：`v0.9.2`（发布 2026-12-14；release 资产 = `pnpm build` 产物，623,686 B，`sha256 38D70F55…`）
+- 当前版本：`0.10.0`（z-index 设置、shadow 修复）
+- 当前 tag：`v0.10.0`（发布 2026-12-14；release 资产 = `pnpm build` 产物，628,166 B，`sha256 84066B70…`）
 - Release 资产：`script.user.js`、`script.meta.js`；最新直链
   <https://github.com/PYUDNG/Element-Screenshot/releases/latest/download/script.user.js>
 - Greasyfork 的 GitHub webhook 依赖 release 资产名 **`script.user.js`**，不要改回其他文件名。
 - GitHub Actions：push / PR 跑 `ci.yml`；push `v*` tag 跑 `release.yml`，release notes 从 `CHANGELOG.md` 对应版本段落提取。
 - Greasyfork 脚本页：<https://greasyfork.org/scripts/604334>（README 安装表格已指向它）；三个 `greasyfork/README_*.md` 直链见仓库 README。平台会缓存页面内容，说明没跟上时在脚本页手动 Sync / Update description。
 
-### 0.9.2 包含什么（已发布）
+### 0.10.0 包含什么（已发布）
 
-完整清单看 `CHANGELOG.md` 的 `[0.9.2]`（`Referer` 重试修复，见 `docs/resource-fetching.md`；其余同 0.9.1），行为规则见下文各小节。先记住这四条：选择器双层框与 `scrollContainerInfo()`；iframe 视口合成 + helper 桥（协议 `/7` 密封）；`picker.frameDepth` 同时管选取与渲染（默认 2、上限 6）；版本化信封（`packages/versioned-storage` 的 `createDomain`，见 `docs/settings-migrations.md`）。
+完整清单看 `CHANGELOG.md` 的 `[0.10.0]`（z-index 设置与面板跟随、高级开关持久化、shadow 选取与帧；其余同 0.9.2），行为规则见下文各小节。先记住这四条：选择器双层框与 `scrollContainerInfo()`；iframe 视口合成 + helper 桥（协议 `/7` 密封）；`picker.frameDepth` 同时管选取与渲染（默认 2、上限 6）；版本化信封（`packages/versioned-storage` 的 `createDomain`，见 `docs/settings-migrations.md`）。
 
 ## 文档同步规则
 
@@ -441,7 +441,7 @@ Greasyfork 要求非压缩代码，因此用户脚本构建保持 `minify: false
 
 ### 下一步（按顺序）
 
-1. `0.9.2` 已发布（`Referer` 重试修复）；`main` 之后的新改动按 `0.9.3` 起算。
+1. `0.10.0` 已发布；`main` 之后的新改动按 `0.10.1` 起算。
 2. Greasyfork 拿不到新说明/新图时手动 Sync；发版仍走 `pnpm check` + 真实页面验证 + 文档同步。
 
 ### 关键约束（别踩）
