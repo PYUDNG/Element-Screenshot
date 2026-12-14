@@ -277,7 +277,7 @@ Greasyfork 要求非压缩代码，因此用户脚本构建保持 `minify: false
 ### 设置面板结构（0.9.0 之后）
 
 - Tab：**通用（库内置）→ 截图 → 触发 → 外观 → 站点**，`createSettingsTabs()` 只给后四个。通用内是 `语言`（内置）→ `高级`（`registerGroup('general', …, 1)` 插中间，索引刻意）→ `重置`。
-- 外观：`主题`（`theme` + `ui.primary`）+ `选择框` + `层级`（`ui.zIndex`）。主题字段由 **app 声明** `key: 'theme'` 即从通用搬走（库只在 `hasFieldKey('theme')` 为假时才加），内置组标题随之变成 `settings.builtin.languageGroup`。
+- 外观：`主题`（`theme` + `ui.primary`）+ `选择框` + `层级`（`ui.zIndex`，高级）。主题字段由 **app 声明** `key: 'theme'` 即从通用搬走（库只在 `hasFieldKey('theme')` 为假时才加），内置组标题随之变成 `settings.builtin.languageGroup`。
 - 高级门控：`isAdvanced(values)`（= `values['ui.advanced'] === true`）挂到字段 `visible`。库会丢掉「字段全隐藏的组」和「组全空」的 Tab，搜索同样遵守；隐藏不重置值。
 - 主题色：只用语义色 `primary-*`，**别再写 `blue-*`**。`packages/settings/src/primary.css` 的 `@theme` 是静态回退，`@layer base` 的 `@supports (color: color-mix(...))` 从 `--es-primary` 混出 6 个 `--color-primary-*`（明度锚点同原来的蓝）；加色阶要改两段。
 - `--es-primary` 只写在自己的根节点：面板用 `createSettings({ variables })`（绑 `.es-root` 的 `:style`），页内 UI 用 `InPageApp.vue` 的 `.es-ui-root`。别写 `document.documentElement`。
@@ -447,7 +447,7 @@ Greasyfork 要求非压缩代码，因此用户脚本构建保持 `minify: false
 ### 关键约束（别踩）
 
 - 截图里**不画滚动条**：`replaceScrollbars()` 把滚动条厚度换成 padding 再 `scrollbar-width: none`（html-to-image 会把滚动条宽度扣两次，见 `docs/page-canvas.md`）；UI 字号钉在 `packages/settings/src/ui-scale.css`（16px），不跟页面 `html` 字号走。
-- 页内 UI 的 z-index 是设置项 `ui.zIndex`（默认 2147483646；设置面板固定 2147483647，总在上面）。被页面或别的脚本浮层盖住时让用户调高，别再写死。
+- 页内 UI 的 z-index 是设置项 `ui.zIndex`（默认 2147483646；设置面板固定 2147483647，总在上面）。被别的浮层盖住时让用户调高，别再写死。
 - 帧渲染用的是**帧自己的文档**：背景、`color-scheme`、`@font-face` 都跟帧走（兜底路径也靠 `native.fontSource` 切过去，见「帧的字体与并行渲染」）。
 - 展开语义（2026-11-12 用户确认，是设计不是缺口）：只有**被选中的截图根元素**被展开撑高；子元素默认不展开，除非用户打开「递归展开子元素」。iframe 同理——只有 iframe 自己是根时才展开、撑高、整页渲染，否则只画当前可见视口。
 - 每个帧都是一次独立 html-to-image 渲染：整页截图里有 N 个帧就多 N 次渲染；没有 helper 的帧只多等一次 400ms 探测窗口。日志里出现 `[element-screenshot] frame render failed:` / `frame helper failed:` 表示该帧降级成空盒。

@@ -118,6 +118,16 @@ export function createSettings(options: SettingsControllerOptions = {}): Setting
   const tabs = reactive<SettingsTab[]>([])
   const values = reactive<SettingsValues>({})
   const defaults = new Map<string, SettingValue>()
+  /**
+   * The record read back from storage, kept after hydration.
+   *
+   * A consumer may register a tab, group or field after `createSettings()`
+   * returns (the userscript adds its "advanced settings" switch that way), which
+   * happens after hydration has already run. Without this record such a field
+   * would silently keep its default and the saved value would be overwritten on
+   * the next write, so a switch the user turned on came back off on reload.
+   */
+  let saved: Record<string, unknown> | null = null
   const isOpen = ref(false)
   const systemDark = ref(false)
 
@@ -136,9 +146,11 @@ export function createSettings(options: SettingsControllerOptions = {}): Setting
     const value = fieldDefault(field)
     if (value === undefined) return
     defaults.set(field.key, cloneValue(value))
-    if (!(field.key in values)) {
-      values[field.key] = cloneValue(value)
-    }
+    if (field.key in values) return
+    const stored = saved?.[field.key]
+    values[field.key] = cloneValue(
+      stored !== undefined && isCompatible(value, stored) ? stored : value
+    )
   }
 
   function registerGroupDefaults(group: SettingsGroup): void {
@@ -258,6 +270,7 @@ export function createSettings(options: SettingsControllerOptions = {}): Setting
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return
 
     const record = parsed as Record<string, unknown>
+    saved = record
     for (const [key, current] of Object.entries(values)) {
       const next = record[key]
       if (isCompatible(current, next)) {

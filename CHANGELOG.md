@@ -9,14 +9,22 @@ All notable changes to this project are documented here. The format follows
 ### Added
 
 - The script's own overlay has an adjustable z-index (**Appearance → Layering**,
-  `ui.zIndex`, default `2147483646`). Page widgets, other userscripts and extension
-  overlays all compete for the same layer; raising the value brings the picker and
-  the preview back on top, lowering it stops the script from covering something it
-  should not. Values are clamped to the CSS range and the settings panel stays one
-  level above whatever is chosen.
+  `ui.zIndex`, advanced settings, default `2147483646`). Page widgets, other
+  userscripts and extension overlays all compete for the same layer; raising the
+  value brings the picker, the floating button and the preview back on top,
+  lowering it stops them from covering something they should not. The value is one
+  number for the whole in-page layer (not the settings panel, which stays on top
+  regardless), is clamped to the CSS range, and only shows up while advanced
+  settings are on.
 
 ### Fixed
 
+- The "advanced settings" switch now survives a reload. The application registers
+  that group after `createSettings()` has already hydrated from storage, so the
+  saved value was ignored and then overwritten with the default — turning advanced
+  settings on and reloading the page brought the hidden fields back only until the
+  next reload. Late-registered fields now take their saved value when the type
+  matches.
 - Elements inside open shadow roots can be picked again. The pointer walk read
   `ShadowRoot.prototype.elementsFromPoint` as an accessor, which returns
   `undefined`, and then called the Document method with a shadow root — that throws

@@ -103,6 +103,27 @@ describe('settings controller', () => {
     settings.dispose()
   })
 
+  it('restores a field registered after creation', () => {
+    // `registerGroup` runs after hydration, which is how the userscript adds its
+    // "advanced settings" switch; a saved `true` must not fall back to `false`.
+    const storage = createMemoryStorage({
+      late: JSON.stringify({ 'ui.advanced': true })
+    })
+    const settings = createSettings({ tabs, storage, storageKey: 'late' })
+    settings.registerGroup(
+      'general',
+      {
+        id: 'advanced',
+        title: 'Advanced',
+        fields: [{ type: 'switch', key: 'ui.advanced', label: 'Advanced', default: false }]
+      },
+      1
+    )
+    expect(settings.get('ui.advanced')).toBe(true)
+    expect(JSON.parse(storage.getItem('late') ?? '{}')).toMatchObject({ 'ui.advanced': true })
+    settings.dispose()
+  })
+
   it('supports dynamic tabs, groups and fields', () => {
     const settings = createSettings({ tabs })
     settings.registerTab({

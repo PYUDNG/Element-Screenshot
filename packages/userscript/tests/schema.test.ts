@@ -74,6 +74,8 @@ describe('settings schema', () => {
       'capture.backgroundAuto',
       'capture.transparent'
     ])
+    // The whole layering group disappears, so the panel drops it.
+    expect(shown('appearance', 'layering', basic)).toEqual([])
   })
 
   it('reveals them when the switch is on', () => {
@@ -87,6 +89,7 @@ describe('settings schema', () => {
       'capture.transparent',
       'capture.expandNested'
     ])
+    expect(shown('appearance', 'layering', withAdvanced)).toEqual(['ui.zIndex'])
   })
 
   it('declares every field key once', () => {

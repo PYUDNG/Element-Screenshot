@@ -246,6 +246,11 @@ export function createSettingsTabs(): SettingsTab[] {
                * with page widgets, other userscripts and extension overlays, and
                * the one that paints last wins. One below the maximum keeps the
                * settings panel on top by default.
+               *
+               * Advanced, because a wrong value is not a real risk: the layer
+               * either wins or loses, and the default already beats almost
+               * everything. Everyone who never meets a conflict should not have
+               * to wonder what this number is.
                */
               type: 'number',
               key: 'ui.zIndex',
@@ -254,7 +259,8 @@ export function createSettingsTabs(): SettingsTab[] {
               default: 2147483646,
               min: 0,
               max: 2147483647,
-              step: 1
+              step: 1,
+              visible: isAdvanced
             }
           ]
         }
