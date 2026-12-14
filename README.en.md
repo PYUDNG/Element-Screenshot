@@ -14,6 +14,7 @@ Capture any element on a web page — including everything hidden inside its scr
 - **Complete long captures** — expand the target's internal scroll containers automatically, so content outside the viewport is included instead of stitching screenshots one screen at a time.
 - **Any element or the whole page** — hover to preview, use the wheel or `+` / `-` to walk the element stack, and press `Ctrl+A` to capture the full page.
 - **Drag a region** — press and drag a rectangle over the page; on release that exact region is captured, with every scrolled pane restored at its own scroll offset, plus sticky headers and fixed overlays as you see them.
+- **Touch support** — tap to position the selection, pinch or spread two fingers to walk the element stack (spreading all the way reaches the whole page), and use the 44px layer buttons plus the Capture / Full page buttons in the bar. Long-press the floating button for settings; region drag, preview zoom and pan all work by touch. The touch and mouse layouts switch with the last input automatically.
 - **What you select is what you get** — the selection frame covers the element's complete scroll range, and the output matches that box rather than only the visible viewport.
 - **High-resolution export** — export at 1× / 2× / 3×. Very large pages are downscaled automatically when they exceed the browser's canvas limits.
 - **Faithful backgrounds** — solid colors, gradients, background images and dark themes are preserved; transparent regions no longer default to white.
@@ -111,10 +112,21 @@ After selection:
 >
 > Clipboard access needs browser permission. The file picker is Chromium-only; other browsers fall back to a normal download.
 
+### Touch
+
+Once the picker is open, the touch layout takes over:
+
+- **Tap the page** to position the target: the frame moves under your finger but nothing captures yet. Tapping the same spot again keeps the chosen layer; tapping elsewhere restarts at the innermost element.
+- **Bar controls**: the 44px `−` / `+` buttons step through the stack (the `3/6` readout is current/total), then **Capture** confirms. **Full page** captures the whole document.
+- **Pinch**: with two fingers landing within ~0.2 s of each other, spread to walk outward and pinch to walk inward. Spreading all the way reaches `<html>` (the full-page root). Turn on Settings → Capture → Selector → “Reverse picker pinch direction” to flip it. A semi-transparent layer chip at the top shows the depth while pinching.
+- **Drag** one finger to select a region and release to capture. The page does not scroll while picking (same as the desktop wheel being intercepted); scroll to the target before picking.
+- **Settings**: long-press the floating button for about 0.6 s (a ring fills around it, and its size stays the same); a short tap still opens the picker. This is the in-page settings entry for mobile browsers.
+- The touch layout also adds 44px close/stepper buttons and a short touch hint. With a mouse the original desktop layout and hover + click flow are unchanged.
+
 ### Settings
 
 - **General** — UI language (简体中文 / 繁體中文 / English), the “Advanced settings” switch (off by default; it reveals iframe depth and “Expand nested scroll areas”), and restoring defaults.
-- **Capture** — export scale, page/custom/transparent background, mouse passthrough (off by default), iframe depth for picking and rendering (2 by default, advanced).
+- **Capture** — export scale, page/custom/transparent background, mouse passthrough (off by default), reverse picker pinch direction (off by default, for touch layer switching), iframe depth for picking and rendering (2 by default, advanced).
 - **Trigger** — shortcut, floating button visibility/size and dragged position.
 - **Appearance** — light/dark mode, accent color, selection frame color and width.
 - **Site rules** — only run on, or exclude, specific sites. Excluded pages can still be enabled temporarily from the userscript menu.

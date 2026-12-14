@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import type { CSSProperties } from 'vue'
 import {
   CameraIcon,
@@ -27,6 +27,38 @@ const borderWidth = computed(() => {
   return typeof value === 'number' && Number.isFinite(value) ? value : 2
 })
 const pointerPassthrough = computed(() => props.app.settings.get('capture.pointerPassthrough') === true)
+/** The picker layout follows the pointer the user is actually using. */
+const touchInput = computed(() => state.input === 'touch')
+/**
+ * Touch always gets the capture surface, even with mouse passthrough on: a
+ * finger cannot hover a page for the top window to pick from, and the surface is
+ * what keeps the gesture out of the page. Passthrough remains a mouse feature.
+ */
+const showPickSurface = computed(() => !pointerPassthrough.value || touchInput.value)
+
+/** The layer pill fades out shortly after the pinch ends. */
+const layerChipVisible = ref(false)
+let layerChipTimer: number | null = null
+watch(
+  () => state.pinching,
+  (active) => {
+    if (layerChipTimer !== null) {
+      window.clearTimeout(layerChipTimer)
+      layerChipTimer = null
+    }
+    if (active) {
+      layerChipVisible.value = true
+    } else {
+      layerChipTimer = window.setTimeout(() => {
+        layerChipVisible.value = false
+        layerChipTimer = null
+      }, 300)
+    }
+  }
+)
+onBeforeUnmount(() => {
+  if (layerChipTimer !== null) window.clearTimeout(layerChipTimer)
+})
 
 /**
  * The capture box can be taller (or wider) than what is on screen: that is the
@@ -152,9 +184,9 @@ const canGoDeeper = computed(() => (state.hover?.depth ?? 1) < (state.hover?.tot
 <template>
   <div class="pointer-events-none fixed inset-0">
     <div
-      v-if="!pointerPassthrough"
+      v-if="showPickSurface"
       data-element-screenshot-pick-surface
-      class="pointer-events-auto fixed inset-0 z-0 cursor-crosshair"
+      class="pointer-events-auto fixed inset-0 z-0 cursor-crosshair touch-none select-none"
       aria-hidden="true"
     />
 
@@ -190,6 +222,7 @@ const canGoDeeper = computed(() => (state.hover?.depth ?? 1) < (state.hover?.tot
 
     <div
       v-if="state.hover && state.mode === 'picking'"
+      data-hover-label
       class="pointer-events-none fixed z-10 flex max-w-[min(92vw,360px)] items-center gap-2 rounded-md border border-zinc-200 bg-white/95 px-2.5 py-1.5 text-[11px] text-zinc-700 shadow-sm backdrop-blur dark:border-zinc-700 dark:bg-zinc-900/95 dark:text-zinc-200"
       :style="labelStyle"
     >
@@ -219,70 +252,151 @@ const canGoDeeper = computed(() => (state.hover?.depth ?? 1) < (state.hover?.tot
     </div>
 
     <div
-      class="pointer-events-auto fixed bottom-4 left-3 right-3 z-10 mx-auto flex max-w-[860px] flex-wrap items-center gap-2 rounded-lg border border-zinc-200 bg-white/95 px-3 py-2 text-xs text-zinc-700 shadow-sm backdrop-blur dark:border-zinc-700 dark:bg-zinc-900/95 dark:text-zinc-200"
+      data-layer-chip
+      class="pointer-events-none fixed left-1/2 top-3 z-20 -translate-x-1/2 rounded-full bg-white/70 px-2.5 py-1 text-[11px] font-medium tabular-nums text-zinc-700 shadow-sm transition-opacity duration-200 dark:bg-zinc-900/60 dark:text-zinc-100"
+      :class="layerChipVisible ? 'opacity-100' : 'opacity-0'"
+      aria-hidden="true"
+    >
+      {{ state.hover?.depth ?? 0 }}/{{ state.hover?.total ?? 0 }}
+    </div>
+
+    <div
+      class="pointer-events-auto fixed bottom-4 left-3 right-3 z-10 mx-auto flex max-w-[860px] flex-wrap items-center gap-2 rounded-lg border border-zinc-200 bg-white/95 px-3 py-2 text-xs text-zinc-700 shadow-sm backdrop-blur touch-manipulation dark:border-zinc-700 dark:bg-zinc-900/95 dark:text-zinc-200"
       @click.stop
       @pointerdown.stop
       @wheel.stop
     >
-      <template v-if="state.mode === 'picking'">
-        <span class="flex items-center gap-1.5 font-medium">
-          <CameraIcon :size="14" class="text-primary-600 dark:text-primary-400" />
-          {{ t('app.hint.pickTitle') }}
-        </span>
-
-        <span class="mx-1 hidden h-4 w-px bg-zinc-200 dark:bg-zinc-700 sm:block" />
-
-        <div class="flex items-center gap-1">
+      <template v-if="touchInput">
+        <div class="flex w-full flex-wrap items-center gap-2">
+          <span class="flex items-center gap-1.5 font-medium">
+            <CameraIcon :size="14" class="text-primary-600 dark:text-primary-400" />
+            {{ t('app.hint.pickTitle') }}
+          </span>
+          <div class="flex items-center gap-1">
+            <button
+              type="button"
+              class="flex h-11 w-11 items-center justify-center rounded-lg border border-zinc-300 text-zinc-600 transition-colors hover:bg-zinc-100 disabled:opacity-40 dark:border-zinc-600 dark:text-zinc-300 dark:hover:bg-zinc-800"
+              :disabled="state.resolving || !canGoShallower"
+              :aria-label="t('app.hint.shallower')"
+              :title="t('app.hint.shallower')"
+              @click="app.cycle(-1)"
+            >
+              <MinusIcon :size="16" />
+            </button>
+            <span class="w-10 text-center font-mono text-xs tabular-nums">
+              {{ state.hover?.depth ?? 0 }}/{{ state.hover?.total ?? 0 }}
+            </span>
+            <button
+              type="button"
+              class="flex h-11 w-11 items-center justify-center rounded-lg border border-zinc-300 text-zinc-600 transition-colors hover:bg-zinc-100 disabled:opacity-40 dark:border-zinc-600 dark:text-zinc-300 dark:hover:bg-zinc-800"
+              :disabled="state.resolving || !canGoDeeper"
+              :aria-label="t('app.hint.deeper')"
+              :title="t('app.hint.deeper')"
+              @click="app.cycle(1)"
+            >
+              <PlusIcon :size="16" />
+            </button>
+          </div>
           <button
             type="button"
-            class="flex h-6 w-6 items-center justify-center rounded border border-zinc-300 text-zinc-600 transition-colors hover:bg-zinc-100 disabled:opacity-40 dark:border-zinc-600 dark:text-zinc-300 dark:hover:bg-zinc-800"
-            :disabled="!canGoShallower"
-            :aria-label="t('app.hint.shallower')"
-            :title="t('app.hint.shallower')"
-            @click="app.cycle(-1)"
+            class="ml-auto inline-flex h-11 shrink-0 items-center gap-1.5 rounded-lg border border-primary-600 bg-primary-600 px-3 text-xs font-medium text-white transition-colors hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-40"
+            :disabled="state.resolving || !state.hover"
+            :aria-label="t('app.action.capture')"
+            :title="t('app.action.capture')"
+            @click="app.confirm()"
           >
-            <MinusIcon :size="12" />
+            <CameraIcon :size="16" />
+            {{ t('app.action.capture') }}
           </button>
-          <span class="w-10 text-center font-mono text-[11px] tabular-nums">
-            {{ state.hover?.depth ?? 0 }}/{{ state.hover?.total ?? 0 }}
+        </div>
+        <div class="flex w-full items-center gap-2">
+          <button
+            type="button"
+            class="inline-flex h-11 shrink-0 items-center gap-1 rounded-lg border border-zinc-300 px-3 text-xs font-medium text-zinc-600 transition-colors hover:bg-zinc-100 dark:border-zinc-600 dark:text-zinc-300 dark:hover:bg-zinc-800"
+            :title="t('app.hint.fullPage')"
+            @click="app.selectPage()"
+          >
+            <MaximizeIcon :size="14" />
+            {{ t('app.hint.fullPage') }}
+          </button>
+          <span
+            class="min-w-0 flex-1 text-center text-[10px] leading-4 text-zinc-500 dark:text-zinc-400"
+          >
+            {{ state.marquee ? t('app.hint.touchRegion') : t('app.hint.touchPick') }}
           </span>
           <button
             type="button"
-            class="flex h-6 w-6 items-center justify-center rounded border border-zinc-300 text-zinc-600 transition-colors hover:bg-zinc-100 disabled:opacity-40 dark:border-zinc-600 dark:text-zinc-300 dark:hover:bg-zinc-800"
-            :disabled="!canGoDeeper"
-            :aria-label="t('app.hint.deeper')"
-            :title="t('app.hint.deeper')"
-            @click="app.cycle(1)"
+            class="inline-flex h-11 shrink-0 items-center gap-1 rounded-lg border border-zinc-300 px-3 text-xs font-medium text-zinc-600 transition-colors hover:bg-zinc-100 dark:border-zinc-600 dark:text-zinc-300 dark:hover:bg-zinc-800"
+            :title="t('app.hint.esc')"
+            @click="app.cancel()"
           >
-            <PlusIcon :size="12" />
+            <CloseIcon :size="14" />
+            {{ t('app.action.close') }}
           </button>
         </div>
-
-        <span
-          v-if="state.marquee"
-          class="hidden text-[11px] text-zinc-500 dark:text-zinc-400 md:inline"
-        >
-          {{ t('app.hint.region') }}
-        </span>
-        <span v-else class="hidden text-[11px] text-zinc-500 dark:text-zinc-400 md:inline">
-          {{ t('app.hint.pick') }}
-        </span>
-
-        <button
-          type="button"
-          class="ml-auto inline-flex items-center gap-1 rounded border border-zinc-300 px-2 py-1 text-[11px] font-medium text-zinc-600 transition-colors hover:bg-zinc-100 dark:border-zinc-600 dark:text-zinc-300 dark:hover:bg-zinc-800"
-          title="Esc"
-          @click="app.cancel()"
-        >
-          <CloseIcon :size="12" />
-          {{ t('app.action.close') }}
-        </button>
       </template>
 
-      <span class="hidden items-center gap-1 text-[10px] text-zinc-400 lg:flex">
-        <MaximizeIcon :size="10" />
-        {{ t('app.hint.esc') }}
-      </span>
+      <template v-else>
+        <template v-if="state.mode === 'picking'">
+          <span class="flex items-center gap-1.5 font-medium">
+            <CameraIcon :size="14" class="text-primary-600 dark:text-primary-400" />
+            {{ t('app.hint.pickTitle') }}
+          </span>
+
+          <span class="mx-1 hidden h-4 w-px bg-zinc-200 dark:bg-zinc-700 sm:block" />
+
+          <div class="flex items-center gap-1">
+            <button
+              type="button"
+              class="flex h-6 w-6 items-center justify-center rounded border border-zinc-300 text-zinc-600 transition-colors hover:bg-zinc-100 disabled:opacity-40 dark:border-zinc-600 dark:text-zinc-300 dark:hover:bg-zinc-800"
+              :disabled="!canGoShallower"
+              :aria-label="t('app.hint.shallower')"
+              :title="t('app.hint.shallower')"
+              @click="app.cycle(-1)"
+            >
+              <MinusIcon :size="12" />
+            </button>
+            <span class="w-10 text-center font-mono text-[11px] tabular-nums">
+              {{ state.hover?.depth ?? 0 }}/{{ state.hover?.total ?? 0 }}
+            </span>
+            <button
+              type="button"
+              class="flex h-6 w-6 items-center justify-center rounded border border-zinc-300 text-zinc-600 transition-colors hover:bg-zinc-100 disabled:opacity-40 dark:border-zinc-600 dark:text-zinc-300 dark:hover:bg-zinc-800"
+              :disabled="!canGoDeeper"
+              :aria-label="t('app.hint.deeper')"
+              :title="t('app.hint.deeper')"
+              @click="app.cycle(1)"
+            >
+              <PlusIcon :size="12" />
+            </button>
+          </div>
+
+          <span
+            v-if="state.marquee"
+            class="hidden text-[11px] text-zinc-500 dark:text-zinc-400 md:inline"
+          >
+            {{ t('app.hint.region') }}
+          </span>
+          <span v-else class="hidden text-[11px] text-zinc-500 dark:text-zinc-400 md:inline">
+            {{ t('app.hint.pick') }}
+          </span>
+
+          <button
+            type="button"
+            class="ml-auto inline-flex items-center gap-1 rounded border border-zinc-300 px-2 py-1 text-[11px] font-medium text-zinc-600 transition-colors hover:bg-zinc-100 dark:border-zinc-600 dark:text-zinc-300 dark:hover:bg-zinc-800"
+            title="Esc"
+            @click="app.cancel()"
+          >
+            <CloseIcon :size="12" />
+            {{ t('app.action.close') }}
+          </button>
+        </template>
+
+        <span class="hidden items-center gap-1 text-[10px] text-zinc-400 lg:flex">
+          <MaximizeIcon :size="10" />
+          {{ t('app.hint.esc') }}
+        </span>
+      </template>
     </div>
   </div>
 </template>

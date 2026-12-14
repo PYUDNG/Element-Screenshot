@@ -67,8 +67,18 @@ describe('settings schema', () => {
     })
   })
 
+  it('offers the pinch direction as a plain switch in the picker group', () => {
+    const field = group('capture', 'picker').fields.find((item) => item.key === 'picker.invertPinch')
+    expect(field?.type).toBe('switch')
+    expect(field).toMatchObject({ key: 'picker.invertPinch', default: false })
+    expect(field?.visible?.(basic) ?? true).toBe(true)
+  })
+
   it('hides the advanced fields while the switch is off', () => {
-    expect(shown('capture', 'picker', basic)).toEqual(['capture.pointerPassthrough'])
+    expect(shown('capture', 'picker', basic)).toEqual([
+      'capture.pointerPassthrough',
+      'picker.invertPinch'
+    ])
     expect(shown('capture', 'output', basic)).toEqual([
       'capture.scale',
       'capture.backgroundAuto',
@@ -81,6 +91,7 @@ describe('settings schema', () => {
   it('reveals them when the switch is on', () => {
     expect(shown('capture', 'picker', withAdvanced)).toEqual([
       'capture.pointerPassthrough',
+      'picker.invertPinch',
       'picker.frameDepth'
     ])
     expect(shown('capture', 'output', withAdvanced)).toEqual([

@@ -1,0 +1,133 @@
+# 触屏支持（main，未发版）
+
+0.10.0 及以前没有任何专门的触屏处理。现在的触屏支持分三块：选择器的两段式
+输入、双指捏合换层、以及悬浮按钮长按进入设置。渲染链路没有改动：快照、裁剪和
+iframe 合成与输入设备无关。
+
+## 输入判定
+
+- 行为（轻触定位、双指、长按）一律按事件自身的 `event.pointerType` 判断。
+- 选择器底栏的触屏/桌面布局按 `state.input` 切换：`ShotApp` 在 `window` 的
+  `pointerdown` / `pointermove` 上记录最近一次指针类型，所以二合一电脑用鼠标时
+  是桌面布局，用触摸时是触屏布局。
+- 不按 UA 或 `(pointer: coarse)` 决定行为。`(pointer: coarse)` 只描述主指针；
+  `(any-pointer: coarse)` 才表示存在任何一种粗指针。设置面板这种没有事件上下文的
+  静态样式在 `packages/settings/src/styles.css` 的 `@media (any-pointer: coarse)`
+  里放大点击区（按钮、链接、文本/数字/搜索输入框至少 40px；开关用透明的
+  `::after` 扩大热区；色块除外）。FAB 原有的 `(hover: hover)` 逻辑不变。
+
+## 选择器
+
+相关位置：`packages/userscript/src/core/picker.ts`、
+`packages/userscript/src/ui/PickerOverlay.vue`、`src/ui/shot-app.ts`。
+
+- **两段式**：触摸 `pointerdown` 只定位：更新 `cursor`、调用 `onCursor`、用该点
+  重新解析层级，并 `startDrag`；`pointerup` 没有超过 4px 就只是取消 drag。
+  随后的 `click` 被捕获监听吞掉，不选中（`handleClick` 在看到 `touchInput` 时
+  直接 consume）。触屏底栏的「截图」按钮调用 `picker.confirm()`，它等价于原先的
+  `selectCurrent()`。鼠标仍走 hover + click。
+- 同一位置（4px 内）再次轻触用 `keepIndex`，保留用户用捏合选好的层级；换位置才
+  重置到最内层。mouse 的 `refresh()` 仍按原逻辑重置。
+- **解析中**：跨域 iframe 的层级要过桥，`resolve()` 可能返回 Promise。
+  `resolving` 为真时触屏的层级按钮和「截图」禁用、捏合不出步、`confirm()`
+  直接返回；晚到的答案不会回退用户选层（`invalidate({ keepIndex: true })`）。
+  `onHover` 在按压未移动时也接受晚到的答案：`applyStack()` 只在
+  `drag?.moved` 为真（真的在框选）时跳过。
+- **框选**：选择面有 `touch-action: none`，单指滑动持续收到 `pointermove`。
+  `pointercancel` 在 `EARLY_EVENTS` 里，收到时删掉该触点、结束捏合，并取消
+  drag（`onRegionCancel`），不会留下冻结的 marquee。`pointerup` 后的
+  `endDrag` 会 `stop()`，然后才重新 arm `suppressClick`（500ms 窗口），否则
+  `stop()` 会把它清掉，松开时产生的 click 就会落到页面上。
+- **双指捏合**：两个触点都要是第一指落下后 200ms 内（`PINCH_JOIN_MS`）且第一指
+  位移未超过 4px；否则后到的手指忽略，直到所有手指抬起。开始捏合时取消当前
+  drag、`primaryTouch = null`，但**不改位置**。指距相对上次触发每变化
+  `PINCH_STEP_RATIO = 1.2` 倍调用一次 `onPinchStep(spread)`，并把基准重置为
+  当前指距；每跨一次阈值只走一步，不会一次跳多层。捏合期间忽略新的层级解析
+  （`resolving` 时只更新基准）。一指先抬起就结束捏合，剩余手指直到全部抬起都
+  忽略。所有 touch 的 click 都被 `touchInput` 吞掉，不选中。
+- **方向**：`pinchLayerDelta(spread, inverted)`：默认张开 = 外层，最终到
+  `<html>`（`depth 1/N`，标签出现「整页」）；捏合 = 内层。设置
+  `picker.invertPinch`（截图 → 选择器，开关文案「反转选择器缩放手势方向」，
+  默认关）反转。`+`/`−` 按钮不受这个开关影响。
+- **反馈**：选择器顶部居中有一个 `[data-layer-chip]` 胶囊，`bg-white/70`
+  （深色 `bg-zinc-900/60`），只显示 `3/6`，不拦事件；`state.pinching` 结束后
+  约 300ms 淡出。位置留空时仍会显示 0/0（opacity 0）。
+- **触屏底栏**（`state.input === 'touch'`）：
+  - 第一行：标题、44px 的 `−` / `3/6` / `+`、44px 的主按钮「截图」
+    （`:disabled="state.resolving || !state.hover"`）。
+  - 第二行：44px 的「整页」（`picker.selectPage()`，与 Ctrl+A 同一路径）、
+    中间一行短提示（框选时换成「松开手指截取所选区域」）、44px 的「关闭」。
+  - 桌面布局完全不渲染「截图」和「整页」，仍使用原 24px 按钮和原有提示；
+    `state.input` 在页面之间按最近一次输入自动切换。
+  - 底栏 `touch-manipulation`；「整页」在解析中也可用。
+- **鼠标穿透**：`pointerPassthrough` 打开时选择面通常不渲染。触屏时即使打开该
+  开关也仍然渲染选择面（`showPickSurface = !pointerPassthrough || touchInput`），
+  因为手指没有 hover，而「鼠标穿透」本来就是鼠标的能力。已知边界：混合设备上
+  从纯鼠标状态第一次触摸画面时，选择面要等这次 `pointerdown` 后才出现，这一个
+  手势仍可能被浏览器当作滚动/点击交给页面或 iframe；下一次触摸即正常。纯触屏
+  从 FAB 轻触启动时 `state.input` 已在启动前变成 touch，没有这个问题。
+
+## 长按 FAB 打开设置
+
+相关位置：`packages/userscript/src/ui/Fab.vue`、`src/ui.css`。
+
+- 仅 `pointerType` 为 `touch` / `pen` 时启用，鼠标不启用（桌面仍用快捷键和脚本
+  管理器菜单）。`pointerdown` 启动 600ms 定时器；移动超过 4px 取消并转为拖动；
+  到点时 `navigator.vibrate(10)`（若可用）并把 `longPressFired` 置真。
+- **松手时**才打开设置：`pointerup` 后 `onClick` 里
+  `event.preventDefault(); event.stopPropagation(); app.cancel();
+  app.settings.open()`。不能在按住的过程中打开——那样 FAB 会被卸载、pointer
+  capture 被释放，松手产生的 click 会落到刚弹出的设置面板上（甚至点中控件/遮罩）。
+  如果浏览器没有补发 click，600ms 的 `settingsTimer` 会兜底打开。
+- 视觉：按住时按钮尺寸**不变**，只加一层淡主题色和一圈进度环（`v-if="holding"`；
+  外圈是 SVG `<circle pathLength="100" class="es-hold-ring">`，CSS 动画 600ms
+  填满，颜色用现有主题色）。`@contextmenu.prevent` + `.es-fab` 的
+  `-webkit-touch-callout: none` 防止系统长按菜单。`(hover: none)` 时 `title` 为
+  「截图元素 · 长按打开设置」。
+- 卸载时清掉两个定时器。
+
+## 其他触屏细节
+
+- `ResultViewer.vue` 的根节点加了 `touch-none`：之前拖预览遮罩会把背后的页面
+  滚走（实测 551→686）。图片自身的 `touchAction: 'none'` 平移逻辑不变。未做
+  双指捏合缩放。`ui.css` 在 `(any-pointer: coarse)` 下把预览的操作按钮放大到
+  至少 40px。
+- `SettingsRoot.vue`：`main` 加 `touch-pan-y overscroll-contain`，
+  header/footer/backdrop `touch-none`，横向 tab `touch-pan-x`。之前内容不溢出时
+  在 main 上拖会滚到背后页面（实测 0→285），现已验证不滚。
+- 触屏选择器打开期间页面不滚动（与桌面拦截 wheel 一致）；没有做「一边框选一边
+  滚动」。后到的手指（>200ms）不用于滚动，直接忽略。
+- 浮层里的按钮点击都走 `@click`；pointerdown 仍可能被 picker 的 window 捕获
+  监听看到，但 `isUiEvent` 会识别自己 host 的 shadow 树并放行。UI 按钮的
+  click 不会被 picker 吞掉。
+
+## 测试与实测
+
+- 单测：`packages/userscript/tests/picker-touch.test.ts`（轻触只定位、确认、
+  同点保留层级、框选/取消、捏合步进、晚到手指、解析禁用确认、方向映射、1.2
+  比例），`tests/fab-touch.test.ts`（长按/短按/拖动取消/等待 click/鼠标不启用/
+  标题提示），`tests/picker-overlay.test.ts`（触屏布局、按钮、禁用态、层数
+  chip、鼠标穿透下仍有选择面、桌面布局不变），`tests/schema.test.ts`。
+- 实机验证方式（没有 Playwright touch emulation 时）：启动一个独立的
+  `msedge.exe --headless=new --remote-debugging-port=… --user-data-dir=<tmp>`，
+  用 CDP `Emulation.setDeviceMetricsOverride({ width: 412, height: 915,
+  deviceScaleFactor: 2, mobile: true })` 和
+  `Emulation.setTouchEmulationEnabled({ enabled: true, maxTouchPoints: 5 })`，
+  `Input.dispatchTouchEvent` 发 `touchStart` / `touchMove` / `touchEnd`。
+  playground 的 stub 脚本在 `http://127.0.0.1:4176/`。临时脚本放在
+  `.playwright-mcp/`（已忽略），不要提交。
+- 实测结果（0.10.0 构建 + 本次改动）：触屏底栏 44px；轻触 h1 后选框移动而
+  不截图，确认输出 696×140 = h1 348×70 @2x；区域拖拽 marquee 连续变化、
+  `pointercancel` 0 次、页面不滚，输出 480×460（240×230 @2x）；双指张开从
+  2/2 到 1/2（`html` + 「整页」），确认输出 824×12220 与文档
+  412×6110 @2x 一致；反转开关持久化为 `picker.invertPinch: true` 后，捏合
+  使 5/5 → 3/5、张开回到 5/5；长按 700ms 时环存在且按钮仍 48×48，松手后设置
+  打开；设置面板内容不溢出时拖动不再滚动背后页面（pageY 保持 100）。
+
+## 未做与边界
+
+- 不支持框选时滚动页面（需要程序化 rAF 滚动 + 把选框锚定到文档坐标 +
+  视口外裁剪，单开一轮）。
+- 不支持双指在预览里缩放；触碰预览只保留原有的单指平移和点击切换 1×/3×。
+- 长按只在 touch/pen 生效；鼠标用户仍使用菜单/快捷键。
+- 双指捏合按距离比例换层，没有加速度；默认 1.2 每层，可再调。

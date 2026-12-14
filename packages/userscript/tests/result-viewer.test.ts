@@ -20,6 +20,9 @@ function createApi(overrides: Partial<ShotState> = {}, values: Record<string, un
     toasts: [],
     fab: { left: 0, top: 0, dock: null },
     viewport: { width: 1200, height: 800 },
+    input: 'mouse',
+    pinching: false,
+    resolving: false,
     ...overrides
   })
 

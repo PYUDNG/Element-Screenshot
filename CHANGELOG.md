@@ -6,6 +6,42 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Touch support for the in-page UI. The active input is chosen per pointer
+  event, so a hybrid touch laptop follows the finger when the screen is touched.
+  The picker gets a touch layout: a tap positions the box without capturing,
+  44px `−` / `+` buttons walk the element stack, and a capture button confirms
+  the current layer; a full-page button sits next to Close. Mouse layouts are
+  unchanged and still select by hovering and clicking.
+- Two-finger pinch changes the picker layer. Both fingers have to land within
+  200 ms of each other (and before the first one starts a region); a later finger
+  is ignored. Each 20% change in finger distance is one layer step. By default
+  spreading the fingers walks outward, all the way to `<html>` (the full-page
+  root), and closing walks inward. The new `picker.invertPinch` switch
+  (**Capture → Selector → Reverse picker pinch direction**) reverses this. A
+  semi-transparent chip at the top shows the depth while pinching.
+- Long-press the floating button (touch or pen, 0.6 s) to open the in-page
+  settings. A ring fills while holding and the button keeps its size; a short
+  tap still opens the picker. The userscript menu is not reliably reachable on
+  mobile browsers, so this is the touch entry point to settings.
+- Touch gestures no longer scroll what is behind the script: the picker surface
+  blocks page scrolling while picking, the result viewer no longer lets a drag
+  on its backdrop scroll the page, and the settings panel contains its own
+  overscroll. Touch controls in the picker, result viewer and settings panel are
+  enlarged on coarse pointers.
+
+### Fixed
+
+- A touch drag that the browser cancels (`pointercancel`) no longer leaves a
+  frozen marquee and a stuck drag that made the next tap capture an accidental
+  region. The drag is dropped instead, and the next tap starts clean.
+- Region selection now consumes the click that follows the drag (including the
+  click a touch drag may produce), so it cannot reach the page under the release
+  point.
+- A touch tap no longer selects whichever element happened to sit at the
+  viewport centre; touch taps only position the picker.
+
 ## [0.10.0] - 2026-12-14
 
 ### Added

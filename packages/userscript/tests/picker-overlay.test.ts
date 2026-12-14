@@ -1,13 +1,17 @@
 import { describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
-import { reactive } from 'vue'
+import { nextTick, reactive } from 'vue'
 import { createI18n } from '@element-screenshot/settings'
 import type { I18n, SettingsController } from '@element-screenshot/settings'
 import PickerOverlay from '../src/ui/PickerOverlay.vue'
 import { appMessages } from '../src/messages'
 import type { PickerHover, ShotAppApi, ShotState } from '../src/ui/api'
 
-function createApi(state: Partial<ShotState> = {}, i18n?: I18n) {
+function createApi(
+  state: Partial<ShotState> = {},
+  i18n?: I18n,
+  values: Record<string, unknown> = {}
+) {
   const reactiveState = reactive<ShotState>({
     mode: 'picking',
     hover: null,
@@ -22,19 +26,25 @@ function createApi(state: Partial<ShotState> = {}, i18n?: I18n) {
     toasts: [],
     fab: { left: 0, top: 0, dock: null },
     viewport: { width: 1200, height: 800 },
+    input: 'mouse',
+    pinching: false,
+    resolving: false,
     ...state
   })
 
   const api = {
     state: reactiveState,
     settings: {
-      get: (key: string) => (key === 'capture.borderColor' ? '#2563eb' : undefined)
+      get: (key: string) =>
+        key in values ? values[key] : key === 'capture.borderColor' ? '#2563eb' : undefined
     } as unknown as SettingsController,
     i18n: i18n ?? ({ t: (key: string) => key } as unknown as I18n),
     startPicker: vi.fn(),
     cancel: vi.fn(),
     cycle: vi.fn(),
     cycleScroll: vi.fn(),
+    confirm: vi.fn(),
+    selectPage: vi.fn(),
     copy: vi.fn(async () => {}),
     save: vi.fn(async () => {}),
     usePreviewFallback: vi.fn(),
@@ -204,5 +214,106 @@ describe('picker frame badge wording', () => {
     const wrapper = mountInFrame('zh-CN', 2)
 
     expect(badge(wrapper)?.text()).toBe('框架×2')
+  })
+})
+
+describe('touch picker layout', () => {
+  it('leaves the desktop bar as it was', () => {
+    const app = createApi({
+      input: 'mouse',
+      hover: hover(),
+      box: { left: 0, top: 0, width: 768, height: 1321 }
+    })
+    const wrapper = mount(PickerOverlay, { props: { app } })
+
+    expect(wrapper.find('button[aria-label="app.action.capture"]').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('app.hint.touchPick')
+    const shallower = wrapper.get('button[aria-label="app.hint.shallower"]')
+    expect(shallower.classes()).toContain('h-6')
+    expect(wrapper.text()).toContain('app.hint.pick')
+  })
+
+  it('switches to 44px controls and a capture button for touch input', async () => {
+    const app = createApi({
+      input: 'mouse',
+      hover: hover(),
+      box: { left: 0, top: 0, width: 768, height: 1321 }
+    })
+    const wrapper = mount(PickerOverlay, { props: { app } })
+    expect(wrapper.find('button[aria-label="app.action.capture"]').exists()).toBe(false)
+
+    app.state.input = 'touch'
+    await nextTick()
+
+    const shallower = wrapper.get('button[aria-label="app.hint.shallower"]')
+    const deeper = wrapper.get('button[aria-label="app.hint.deeper"]')
+    const capture = wrapper.get('button[aria-label="app.action.capture"]')
+    expect(shallower.classes()).toEqual(expect.arrayContaining(['h-11', 'w-11']))
+    expect(deeper.classes()).toEqual(expect.arrayContaining(['h-11', 'w-11']))
+    expect(capture.classes()).toContain('h-11')
+    expect(wrapper.text()).toContain('app.hint.touchPick')
+
+    await capture.trigger('click')
+    expect(app.confirm).toHaveBeenCalled()
+
+    const fullPage = wrapper
+      .findAll('button')
+      .find((button) => button.text().includes('app.hint.fullPage'))
+    expect(fullPage).toBeTruthy()
+    await fullPage?.trigger('click')
+    expect(app.selectPage).toHaveBeenCalled()
+  })
+
+  it('disables the capture and layer buttons while resolving or without a target', async () => {
+    const app = createApi({
+      input: 'touch',
+      hover: hover(),
+      resolving: true,
+      box: { left: 0, top: 0, width: 768, height: 1321 }
+    })
+    const wrapper = mount(PickerOverlay, { props: { app } })
+
+    expect(wrapper.get('button[aria-label="app.action.capture"]').attributes('disabled')).toBeDefined()
+    expect(wrapper.get('button[aria-label="app.hint.shallower"]').attributes('disabled')).toBeDefined()
+
+    app.state.resolving = false
+    app.state.hover = null
+    app.state.box = null
+    await nextTick()
+    expect(wrapper.get('button[aria-label="app.action.capture"]').attributes('disabled')).toBeDefined()
+  })
+
+  it('shows the layer chip only while pinching', async () => {
+    const app = createApi({ input: 'touch', hover: hover() })
+    const wrapper = mount(PickerOverlay, { props: { app } })
+    const chip = wrapper.get('[data-layer-chip]')
+
+    expect(chip.classes()).toContain('opacity-0')
+    app.state.pinching = true
+    await nextTick()
+    expect(chip.classes()).toContain('opacity-100')
+    expect(chip.text()).toContain('9/10')
+    expect(chip.classes()).toContain('bg-white/70')
+
+    app.state.pinching = false
+    await nextTick()
+    // It fades out after a short grace period instead of vanishing instantly.
+    expect(chip.classes()).toContain('opacity-100')
+    wrapper.unmount()
+  })
+
+  it('keeps a pick surface for touch even when mouse passthrough is on', () => {
+    const mouse = createApi({ input: 'mouse' }, undefined, {
+      'capture.pointerPassthrough': true
+    })
+    const mouseWrapper = mount(PickerOverlay, { props: { app: mouse } })
+    expect(mouseWrapper.find('[data-element-screenshot-pick-surface]').exists()).toBe(false)
+
+    const touch = createApi({ input: 'touch' }, undefined, {
+      'capture.pointerPassthrough': true
+    })
+    const touchWrapper = mount(PickerOverlay, { props: { app: touch } })
+    const surface = touchWrapper.get('[data-element-screenshot-pick-surface]')
+    expect(surface.classes()).toContain('touch-none')
   })
 })

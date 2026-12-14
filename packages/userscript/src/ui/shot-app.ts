@@ -23,7 +23,7 @@ import { frameLevels } from '../core/frame-levels'
 import { frameContentBox, frameDocument } from '../core/frame-size'
 import type { FrameSize } from '../core/frame-size'
 import { native } from '../core/native'
-import { ElementPicker } from '../core/picker'
+import { ElementPicker, pinchLayerDelta } from '../core/picker'
 import { elementTarget, expandFrameTarget, frameTargets } from '../core/pick-target'
 import type { PickTarget } from '../core/pick-target'
 import { dispatchCaptureUiKey, isPickerKey } from '../core/relay-key'
@@ -115,7 +115,10 @@ export class ShotApp implements ShotAppApi {
     previewUrl: null,
     toasts: [],
     fab: { left: 0, top: 0, dock: null },
-    viewport: { width: 0, height: 0 }
+    viewport: { width: 0, height: 0 },
+    input: 'mouse',
+    pinching: false,
+    resolving: false
   })
 
   private readonly picker: ElementPicker
@@ -172,6 +175,18 @@ export class ShotApp implements ShotAppApi {
       onRegionCancel: () => {
         this.state.marquee = null
       },
+      onPinch: (active) => {
+        this.state.pinching = active
+      },
+      onPinchStep: (spread) => {
+        // Default: spreading the fingers walks outward to <html>. The setting
+        // flips that, like a trackpad's natural-scrolling switch.
+        const invert = this.settings.get('picker.invertPinch') === true
+        this.picker.cycle(pinchLayerDelta(spread, invert))
+      },
+      onResolveChange: (resolving) => {
+        this.state.resolving = resolving
+      },
       isUiEvent: (event) => this.isUiEvent(event)
     })
   }
@@ -196,6 +211,13 @@ export class ShotApp implements ShotAppApi {
     this.app.mount(container)
 
     this.updateViewport()
+    // The picker layout follows the input the user is actually using, which is
+    // not the same as the device's primary pointer on a hybrid touch laptop.
+    native.addEventListener(window, 'pointerdown', this.handlePointerType, true)
+    native.addEventListener(window, 'pointermove', this.handlePointerType, {
+      capture: true,
+      passive: true
+    })
     native.addEventListener(window, 'resize', this.handleResize, { passive: true })
     this.stopSettingsWatch = watch(
       () => [
@@ -233,7 +255,14 @@ export class ShotApp implements ShotAppApi {
     this.app = null
     this.host?.remove()
     this.host = null
+    native.removeEventListener(window, 'pointerdown', this.handlePointerType, true)
+    native.removeEventListener(window, 'pointermove', this.handlePointerType, true)
     native.removeEventListener(window, 'resize', this.handleResize)
+  }
+
+  private readonly handlePointerType = (event: PointerEvent): void => {
+    const next = event.pointerType === 'touch' ? 'touch' : 'mouse'
+    if (this.state.input !== next) this.state.input = next
   }
 
   isUiEvent = (event: Event): boolean => {
@@ -322,6 +351,8 @@ export class ShotApp implements ShotAppApi {
     this.state.ready = false
     this.state.error = null
     this.state.captureSize = null
+    this.state.pinching = false
+    this.state.resolving = false
     this.setPreviewUrl(null)
   }
 
@@ -331,6 +362,16 @@ export class ShotApp implements ShotAppApi {
 
   cycleScroll(delta: number): void {
     this.picker.cycleScroll(delta)
+  }
+
+  /** Confirm the layer the touch picker points at. */
+  confirm(): void {
+    this.picker.confirm()
+  }
+
+  /** Capture the whole document, the same action as Ctrl+A. */
+  selectPage(): void {
+    this.picker.selectPage()
   }
 
   async copy(): Promise<void> {

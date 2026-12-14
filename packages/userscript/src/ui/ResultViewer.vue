@@ -263,7 +263,7 @@ onBeforeUnmount(() => {
     The backdrop does not close: a long render must not be lost by a stray click.
   -->
   <div
-    class="pointer-events-auto fixed inset-0 z-20 flex flex-col bg-zinc-950/75 backdrop-blur-sm"
+    class="es-viewer pointer-events-auto fixed inset-0 z-20 flex touch-none flex-col bg-zinc-950/75 backdrop-blur-sm"
     role="dialog"
     aria-modal="true"
     :aria-label="t('app.hint.preview')"

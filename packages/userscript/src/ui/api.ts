@@ -65,6 +65,12 @@ export interface ShotState {
   /** Resting placement; a docked button is parked half outside the viewport. */
   fab: FabPlacement
   viewport: { width: number; height: number }
+  /** Last pointer type that touched the UI: decides the touch picker layout. */
+  input: 'mouse' | 'touch'
+  /** Two fingers are pinching to walk the layer stack. */
+  pinching: boolean
+  /** The layer under the point is still being resolved (a frame bridge answer). */
+  resolving: boolean
 }
 
 export interface ShotAppApi {
@@ -78,6 +84,10 @@ export interface ShotAppApi {
   cycle(delta: number): void
   /** Jump to the next/previous layer that scrolls by itself. */
   cycleScroll(delta: number): void
+  /** Confirm the current layer (the touch picker's capture button). */
+  confirm(): void
+  /** Capture the whole document, the same action as Ctrl+A. */
+  selectPage(): void
   copy(): Promise<void>
   save(): Promise<void>
   /**

@@ -23,6 +23,12 @@ export interface ElementPickerOptions {
   onRegionChange?: (rect: TargetBox) => void
   onRegionEnd?: (rect: TargetBox) => void
   onRegionCancel?: () => void
+  /** A two-finger pinch started (true) or ended (false). */
+  onPinch?: (active: boolean) => void
+  /** One pinch step: true when the fingers spread, false when they close. */
+  onPinchStep?: (spread: boolean) => void
+  /** The layer lookup is waiting for a frame bridge answer. */
+  onResolveChange?: (resolving: boolean) => void
 }
 
 interface DragSession {
@@ -54,6 +60,7 @@ const EARLY_EVENTS = [
   'mousedown',
   'mouseup',
   'pointerup',
+  'pointercancel',
   'click',
   'dblclick',
   'keydown',
@@ -62,6 +69,29 @@ const EARLY_EVENTS = [
   'resize',
   'blur'
 ] as const
+
+/**
+ * Two fingers have to land this close together to be a pinch. A finger arriving
+ * after a drag has already started is someone parking a second hand, not zooming.
+ */
+export const PINCH_JOIN_MS = 200
+
+/** Finger distance change that counts as one layer step while pinching. */
+export const PINCH_STEP_RATIO = 1.2
+
+/** `click` that a finished touch or mouse drag must not deliver to the page. */
+const CLICK_SUPPRESS_MS = 500
+
+/** A touch tap that stays inside this radius keeps the layer the user picked. */
+const TOUCH_REPOSITION_SLOP = 4
+
+/**
+ * Layer delta for one pinch step: spreading the fingers walks outward, toward
+ * `<html>`, unless the user reversed the direction (the inverted setting).
+ */
+export function pinchLayerDelta(spread: boolean, inverted: boolean): number {
+  return spread !== inverted ? -1 : 1
+}
 
 /** The picker that owns the always-on listeners; there is one per page. */
 let dispatchTo: ((event: Event) => void) | null = null
@@ -98,11 +128,23 @@ export class ElementPicker {
   private cursor = { x: 0, y: 0 }
   private rafId = 0
   private drag: DragSession | null = null
+  /** A click arriving after a drag, and how long it may still be consumed. */
   private suppressClick = false
+  private suppressClickUntil = 0
   private previousCursor = ''
   private previousCursorPriority = ''
   private previousUserSelect = ''
   private previousUserSelectPriority = ''
+  /** Touch pointers currently on the pick surface, by pointer id. */
+  private readonly touches = new Map<number, Point>()
+  /** The finger that positioned the picker; null while pinching or after it lifts. */
+  private primaryTouch: number | null = null
+  private touchDownAt = 0
+  /** Finger distance anchor while two fingers pinch. */
+  private pinch: { pointers: [number, number]; reference: number } | null = null
+  /** The last pointer event was a touch, so its click must not select. */
+  private touchInput = false
+  private resolving = false
 
   constructor(private readonly options: ElementPickerOptions) {
     dispatchTo = (event) => this.handleEvent(event)
@@ -125,6 +167,9 @@ export class ElementPicker {
       case 'pointerup':
       case 'mouseup':
         this.handlePointerUp(event)
+        break
+      case 'pointercancel':
+        this.handlePointerCancel(event as PointerEvent)
         break
       case 'click':
         this.handleClick(event as MouseEvent)
@@ -161,6 +206,11 @@ export class ElementPicker {
     this.active = true
     this.drag = null
     this.suppressClick = false
+    this.suppressClickUntil = 0
+    this.touches.clear()
+    this.primaryTouch = null
+    this.pinch = null
+    this.setResolving(false)
 
     const rootStyle = (native.document.documentElement ?? document.documentElement).style
     this.previousCursor = rootStyle.getPropertyValue('cursor')
@@ -188,6 +238,11 @@ export class ElementPicker {
     this.active = false
     this.drag = null
     this.suppressClick = false
+    this.suppressClickUntil = 0
+    this.touches.clear()
+    this.primaryTouch = null
+    this.endPinch()
+    this.setResolving(false)
 
     native.removeEventListener(window, 'wheel', this.handleWheel, true)
 
@@ -240,6 +295,26 @@ export class ElementPicker {
   }
 
   /**
+   * Confirm the layer currently shown. Mouse clicks select directly; the touch UI
+   * needs an explicit button because a finger has no hover to preview with.
+   */
+  confirm(): void {
+    if (!this.active || this.resolving) return
+    this.selectCurrent()
+  }
+
+  /** Capture the whole document, the same path as Ctrl+A. */
+  selectPage(): void {
+    if (!this.active) return
+    this.selectAll()
+  }
+
+  /** True while a frame bridge is being asked for the layers under the cursor. */
+  get isResolving(): boolean {
+    return this.resolving
+  }
+
+  /**
    * Ask the layers under the cursor again, without a pointer move.
    *
    * Something other than the pointer can change the answer — a frame's size
@@ -256,6 +331,12 @@ export class ElementPicker {
     this.options.onHover(this.stack[this.index] ?? null, this.index, this.stack.length)
   }
 
+  private setResolving(value: boolean): void {
+    if (this.resolving === value) return
+    this.resolving = value
+    this.options.onResolveChange?.(value)
+  }
+
   private refresh(keepIndex = false): void {
     const resolution = (this.resolution += 1)
     let layers: PickTarget[] | Promise<PickTarget[]>
@@ -265,25 +346,31 @@ export class ElementPicker {
       return
     }
     if (Array.isArray(layers)) {
+      this.setResolving(false)
       this.applyStack(layers, keepIndex)
       return
     }
+    this.setResolving(true)
     void layers
       .then((stack) => {
         // A newer move (or a selection) has already taken over.
         if (resolution !== this.resolution || !this.active) return
+        this.setResolving(false)
         this.applyStack(stack, keepIndex)
       })
       .catch(() => {
         // Keep the previous stack; a frame that cannot answer is not an error.
+        if (resolution !== this.resolution || !this.active) return
+        this.setResolving(false)
       })
   }
 
   private applyStack(stack: PickTarget[], keepIndex = false): void {
     // `resolve` answers outermost first, so the innermost layer is selected.
     this.stack = stack
-    // A running drag owns the box, so keep the layer index stable until it ends.
-    if (this.drag) return
+    // A capture region being dragged owns the box; keep the layer stable until it
+    // ends. A press that has not moved yet must still receive late frame layers.
+    if (this.drag?.moved) return
     const innermost = Math.max(0, this.stack.length - 1)
     this.index = keepIndex ? Math.min(this.index, innermost) : innermost
     this.emitHover()
@@ -314,6 +401,82 @@ export class ElementPicker {
 
   private viewport(): { width: number; height: number } {
     return { width: window.innerWidth, height: window.innerHeight }
+  }
+
+  private pointerTypeOf(event: Event): string {
+    return (event as Partial<PointerEvent>).pointerType ?? ''
+  }
+
+  /**
+   * A finger landed on the pick surface. The first one positions the picker; a
+   * second one within {@link PINCH_JOIN_MS} starts a pinch. A later or additional
+   * finger is ignored until the screen is clear again.
+   */
+  private handleTouchDown(event: PointerEvent): void {
+    if (this.pinch) return
+    if (this.touches.size === 2) {
+      const elapsed = Date.now() - this.touchDownAt
+      if (
+        this.primaryTouch !== null &&
+        elapsed <= PINCH_JOIN_MS &&
+        this.drag?.moved !== true
+      ) {
+        this.startPinch()
+        return
+      }
+    }
+    if (this.touches.size > 1) return
+
+    const point = { x: event.clientX, y: event.clientY }
+    const samePoint =
+      this.stack.length > 0 &&
+      Math.hypot(this.cursor.x - point.x, this.cursor.y - point.y) <= TOUCH_REPOSITION_SLOP
+    this.primaryTouch = event.pointerId
+    this.touchDownAt = Date.now()
+    this.cursor = point
+    this.options.onCursor?.(point.x, point.y)
+    this.refresh(samePoint)
+    this.startDrag(event)
+  }
+
+  private startPinch(): void {
+    const points = [...this.touches.values()]
+    const first = points[0]
+    const second = points[1]
+    if (!first || !second) return
+    this.pinch = {
+      pointers: [...this.touches.keys()].slice(0, 2) as [number, number],
+      reference: Math.hypot(second.x - first.x, second.y - first.y)
+    }
+    this.primaryTouch = null
+    this.cancelDrag()
+    this.options.onPinch?.(true)
+  }
+
+  private updatePinch(): void {
+    const pinch = this.pinch
+    if (!pinch) return
+    const first = this.touches.get(pinch.pointers[0])
+    const second = this.touches.get(pinch.pointers[1])
+    if (!first || !second) return
+    const distance = Math.hypot(second.x - first.x, second.y - first.y)
+    if (this.resolving || pinch.reference <= 0) {
+      pinch.reference = distance
+      return
+    }
+    if (distance >= pinch.reference * PINCH_STEP_RATIO) {
+      pinch.reference = distance
+      this.options.onPinchStep?.(true)
+    } else if (distance <= pinch.reference / PINCH_STEP_RATIO) {
+      pinch.reference = distance
+      this.options.onPinchStep?.(false)
+    }
+  }
+
+  private endPinch(): void {
+    if (!this.pinch) return
+    this.pinch = null
+    this.options.onPinch?.(false)
   }
 
   private startDrag(event: MouseEvent): void {
@@ -353,11 +516,12 @@ export class ElementPicker {
     this.drag = null
     if (!drag.moved) return false
 
-    // A drag also fires `click`; consume it so the region is not replaced by
-    // the element under the release point.
-    this.suppressClick = true
+    // A drag also fires `click`; consume it so the region is not replaced by the
+    // element under the release point. `stop()` clears the flag, so arm it after.
     const rect = regionFromPoints(drag.start, drag.current, this.viewport())
     this.stop()
+    this.suppressClick = true
+    this.suppressClickUntil = Date.now() + CLICK_SUPPRESS_MS
     if (isCaptureRegion(rect)) this.options.onRegionEnd?.(rect)
     else this.options.onRegionCancel?.()
     return true
@@ -388,7 +552,9 @@ export class ElementPicker {
   }
 
   private readonly handleMouseMove = (event: MouseEvent): void => {
-    if (!this.active || this.isUi(event)) return
+    // A touch tap can produce compatibility mouse events in some browsers; the
+    // touch already positioned the picker and must not be moved (or re-indexed).
+    if (!this.active || this.touchInput || this.touches.size > 0 || this.isUi(event)) return
     this.cursor = { x: event.clientX, y: event.clientY }
     this.options.onCursor?.(this.cursor.x, this.cursor.y)
     if (this.updateDrag(event)) return
@@ -396,35 +562,108 @@ export class ElementPicker {
   }
 
   private readonly handlePointerMove = (event: PointerEvent): void => {
-    if (!this.active || !this.drag) return
+    const pointerType = event.pointerType
+    this.touchInput = pointerType === 'touch'
+    if (!this.active) return
+    if (pointerType === 'touch') {
+      if (!this.touches.has(event.pointerId)) return
+      this.touches.set(event.pointerId, { x: event.clientX, y: event.clientY })
+      if (this.pinch) {
+        if (this.pinch.pointers.includes(event.pointerId)) this.updatePinch()
+        return
+      }
+      if (event.pointerId !== this.primaryTouch) return
+      if (this.isUi(event)) return
+      this.updateDrag(event)
+      return
+    }
+    if (!this.drag) return
     if (this.isUi(event)) return
     this.updateDrag(event)
   }
 
   private readonly handlePointerDown = (event: Event): void => {
-    if (!this.active || this.isUi(event)) return
+    if (!this.active) return
+    const pointerType = this.pointerTypeOf(event)
+    if (pointerType === 'touch') this.touchInput = true
+    else if (pointerType) this.touchInput = false
+    if (this.isUi(event)) return
     event.preventDefault()
     event.stopImmediatePropagation()
+    if (pointerType === 'touch') {
+      const pointer = event as PointerEvent
+      this.touches.set(pointer.pointerId, { x: pointer.clientX, y: pointer.clientY })
+      this.handleTouchDown(pointer)
+      return
+    }
+    // A mouse press while fingers are still on the surface is not a new gesture.
+    if (this.touches.size > 0) return
     this.startDrag(event as MouseEvent)
   }
 
   private readonly handlePointerUp = (event: Event): void => {
     if (!this.active) return
+    const pointerType = this.pointerTypeOf(event)
+    if (pointerType === 'touch') {
+      this.touchInput = true
+      const pointer = event as PointerEvent
+      if (!this.touches.has(pointer.pointerId)) return
+      this.touches.delete(pointer.pointerId)
+      event.preventDefault()
+      event.stopImmediatePropagation()
+      if (this.pinch) {
+        if (this.pinch.pointers.includes(pointer.pointerId)) this.endPinch()
+        return
+      }
+      if (pointer.pointerId !== this.primaryTouch) return
+      this.primaryTouch = null
+      this.endDrag(pointer)
+      return
+    }
+    if (pointerType) this.touchInput = false
+    if (this.touches.size > 0) return
     if (this.endDrag(event as MouseEvent)) {
       event.preventDefault()
       event.stopImmediatePropagation()
     }
   }
 
-  private readonly handleClick = (event: MouseEvent): void => {
+  private readonly handlePointerCancel = (event: PointerEvent): void => {
     if (!this.active) return
+    if (this.pointerTypeOf(event) === 'touch') {
+      this.touchInput = true
+      this.touches.delete(event.pointerId)
+      if (this.pinch && this.pinch.pointers.includes(event.pointerId)) this.endPinch()
+      if (event.pointerId === this.primaryTouch) {
+        this.primaryTouch = null
+        this.cancelDrag()
+      }
+      return
+    }
+    this.cancelDrag()
+  }
+
+  private readonly handleClick = (event: MouseEvent): void => {
+    // A click on our own bar belongs to the control that was clicked, never to
+    // the picker (or to the click that a just-finished drag is suppressing).
+    if (this.isUi(event)) return
     if (this.suppressClick) {
+      const fresh = Date.now() <= this.suppressClickUntil
       this.suppressClick = false
+      if (fresh) {
+        event.preventDefault()
+        event.stopImmediatePropagation()
+        return
+      }
+    }
+    if (!this.active) return
+    // A touch tap only positions the picker; the touch UI has an explicit
+    // capture button. Its click must still not reach the page.
+    if (this.touchInput) {
       event.preventDefault()
       event.stopImmediatePropagation()
       return
     }
-    if (this.isUi(event)) return
     event.preventDefault()
     event.stopImmediatePropagation()
     this.selectCurrent()
@@ -541,6 +780,9 @@ export class ElementPicker {
 
   private readonly handleResize = (): void => {
     if (!this.active) return
+    this.touches.clear()
+    this.primaryTouch = null
+    this.endPinch()
     if (this.drag) this.cancelDrag()
     this.cursor = {
       x: Math.min(this.cursor.x, window.innerWidth - 1),
@@ -551,6 +793,9 @@ export class ElementPicker {
 
   private readonly handleBlur = (): void => {
     if (!this.active) return
+    this.touches.clear()
+    this.primaryTouch = null
+    this.endPinch()
     this.cancelDrag()
   }
 }

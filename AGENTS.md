@@ -272,7 +272,14 @@ Greasyfork 要求非压缩代码，因此用户脚本构建保持 `minify: false
 - 徽标文案带轴向和数量（`可滚动 ↓2341px` / `→2400px` / `↕`），因为「这一层会不会变长、变多长」才是用户要判断的信息；单纯标「可滚动」和三格尺寸数字混在一起反而看不懂。
 - `Shift+滚轮` / `Shift+↑↓` 由 `picker.cycleScroll()` 直接跳到上/下一个滚动容器。滚轮已经占用普通层级切换，用 Shift 区分；部分平台按住 Shift 会把纵向滚轮挪到 `deltaX`，所以方向取 `deltaY || deltaX`。
 - **监听提前到 document-start**：`installEarlyPickerListeners()`（`main.ts` 调用，构造实例时幂等补一次）在页面脚本之前挂 13 个 window 捕获监听，转发给当前实例的 `handleEvent()`；每个 handler 第一行 `if (!this.active) return`，所以非拾取期页面行为完全不变。这样页面在 window 捕获阶段既看不到拾取期间的点击，也没法用 `stopImmediatePropagation()` 把拾取器搞哑。`wheel` 仍在 `start()`/`stop()` 里挂摘——常驻 `passive:false` 会让所有页面的滚动都等 JS；`mousemove`/`pointermove` 必须常驻，十字线僵住和点击失灵一样糟。
-- **测试陷阱**：picker 的监听挂在 `window` 的捕获阶段，并且会 `stopImmediatePropagation`。一个用例如果在断言失败处抛错、没走到 `picker.stop()`，就会留下一个仍然 active 的实例吞掉后续用例的事件，表现成一串无关用例失败（实测：两个新用例断言写错，导致 4 个拖拽用例全挂）。改断言时先确认 `stop()` 一定会执行。
+- **测试陷阱**：picker 监听在 `window` 捕获阶段且 `stopImmediatePropagation`；用例断言失败没走到 `stop()` 会留下 active 实例吞后续事件（改断言先确认 `stop()` 会执行）。
+
+### 触屏（未发版）
+
+- 行为看 `event.pointerType`，布局看最近一次输入（`state.input`），别用 UA 嗅探；`(any-pointer: coarse)` 只做设置面板静态尺寸。两段式：轻触只定位（`pointerdown` 更新 cursor + refresh，同点 `keepIndex`），`click` 吞掉；触屏底栏「截图」「整页」只在 `state.input==='touch'` 渲染（桌面不显示）；鼠标仍 hover + click；开着 `pointerPassthrough` 触屏也显示选择面。
+- 框选一指挥动；`pointercancel` 丢弃 drag；`endDrag` 在 `stop()` **之后** arm 500ms 的 `suppressClick`。捏合：两指须在 200ms 内落下且第一指未动，指距 1.2 倍一步（默认张开→外层到 `<html>`，`picker.invertPinch` 反向），顶部半透明层数 chip 300ms 淡出；解析中禁用层级/截图。
+- 长按 FAB（touch/pen，600ms，移动 >4px 取消）开设置，**松手后在 click 里**打开（600ms 回退定时器），否则 click 会落到刚弹出的面板上；进度环 `.es-hold-ring`。选择面 `touch-action:none`；ResultViewer 根 `touch-none`；设置面板 `main` `touch-pan-y overscroll-contain`、header/footer/backdrop `touch-none`。
+- 细节与实测见 `docs/touch.md`；测试 `picker-touch`/`fab-touch`/`picker-overlay`。
 
 ### 设置面板结构（0.9.0 之后）
 
@@ -284,8 +291,7 @@ Greasyfork 要求非压缩代码，因此用户脚本构建保持 `minify: false
 
 ### 设置面板的项目链接
 
-- `createSettings({ links })` 接收 `{ id, label, href, icon }`，渲染在 footer 版本号后面，`target=_blank` + `rel="noopener noreferrer"`，`label` 同时用作 `title` 和 `aria-label`。
-- URL 常量在 `packages/userscript/src/config/links.ts`；仓库或 Greasyfork ID 变化时只改这里。
+- `createSettings({ links })` 接收 `{ id, label, href, icon }`，渲染在 footer 版本号后，`target=_blank` + `rel="noopener noreferrer"`，`label` 兼作 `title`/`aria-label`。URL 常量在 `packages/userscript/src/config/links.ts`，仓库/ID 变化只改这里。
 
 ### html-to-image / 浏览器 API
 
@@ -441,8 +447,7 @@ Greasyfork 要求非压缩代码，因此用户脚本构建保持 `minify: false
 
 ### 下一步（按顺序）
 
-1. `0.10.0` 已发布；`main` 之后的新改动按 `0.10.1` 起算。
-2. Greasyfork 拿不到新说明/新图时手动 Sync；发版仍走 `pnpm check` + 真实页面验证 + 文档同步。
+1. `0.10.0` 已发布；`main` 之后的触屏支持未发版（发版按 minor）。Greasyfork 说明没跟上就手动 Sync；发版仍走 `pnpm check` + 真实页面验证 + 文档同步。
 
 ### 关键约束（别踩）
 
@@ -456,30 +461,16 @@ Greasyfork 要求非压缩代码，因此用户脚本构建保持 `minify: false
 
 ### 验证素材
 
-- 同源：`http://127.0.0.1:4176/?vm=1` 的 `#frame-demo`。
-- 跨域：先 `PLAYGROUND_PORT=4177 pnpm playground`，再访问 4176 页面的 `#cross-frame-demo`。
-- 兜底：`about:blank` + `document.write` 的临时 iframe（VM 不注入这种帧）。
-- 区域 + 帧：`region.html` 的 `#panel-d`（同源）/`#panel-e`（跨域 4177）；这一格出图才说明「帧图先于切片写回」生效。
-- 多层：`#split-frame-demo` → `frame-split.html` → `/frame.html`；三层用 `#deep-frame-demo` → `frame-deep.html`。悬停应看到对应层数的 `框架`；层数设为 2 时最内层是空盒，设为 3 才出图。
-- 鼠标穿透：打开设置后悬停 `#frame-demo` 内部，选框应跟手、点击直接出图。
-- 帧在可滚动祖先里：`#frame-scroll-demo`（240px 滚动口 + 581px 占位 + `/frame.html`）。选中滚动口后输出 482×1043，帧表头出现在 y 582（= border + 占位），说明帧图跟着展开后的盒子走；数字见 `docs/frame-verification.md` 第四轮。
+- 帧：`?vm=1` 的 `#frame-demo`（同源）、`#cross-frame-demo`（4177）、`#split-frame-demo`/`#deep-frame-demo`（多层）、`region.html` 的 `#panel-d`/`#panel-e`/`#frame-scroll-demo`、穿透的 `#frame-demo` 内部。数字见 `docs/frame-verification.md`。
 
 ## 验证建议
 
-- 提交前跑 `pnpm check`。
-- 真实页面验证要检查：
-  - 截图尺寸与选择框一致；
-  - 背景颜色/渐变/图片没有丢失；
-  - 文字、SVG logo、图标对比度正常；
-  - 页面原样式在截图后已恢复；
-  - 页面滚动位置没有被破坏。
-- 涉及背景/克隆/原生 API 的改动，优先同时验证浅色和深色主题。
+- 提交前跑 `pnpm check`；真实页面检查截图尺寸/背景/文字与 SVG/页面样式与滚动未变；涉及背景/克隆/原生 API 的改动浅色深色都验。
 
 ## 协作备注
 
 - `assets/` 中的 README 截图已提交；后续新增截图时只 stage 本次新增文件。
 - 先看 `git status`，不要把用户的本地实验文件一起提交。
-- 用户会调整 DSH 的 MCP 策略；工具列表可能变化，执行前以本轮实际工具为准。
+- 用户会调整 DSH 的 MCP 策略；工具不可用先用 `mcp_scope list` 查可见性，执行前以本轮实际工具为准，别猜。
 - iframe 文案：简中「框架」、繁中「頁框」、英文 `iframe`，不用「帧」；依据与例外见 `docs/wording.md`。内部文档可用「帧」简写。
-- 如果 MCP 工具不可用，先用 `mcp_scope list` 查看可见性；不要猜测工具仍存在。
-- 完成较大任务后，在最终回复中说明：改动、测试结果、真实页面验证、版本/commit/tag、剩余限制。
+- 完成较大任务后在最终回复说明：改动、测试、真实页面验证、版本/commit/tag、剩余限制。

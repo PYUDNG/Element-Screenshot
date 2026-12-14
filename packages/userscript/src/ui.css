@@ -5,3 +5,31 @@
 .es-ui-root * {
   box-sizing: border-box;
 }
+
+/* A long press on the floating button means settings; keep the system callout
+   and text selection out of that gesture. */
+.es-fab {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+}
+
+/* The ring around the floating button fills during the 600ms hold. */
+.es-hold-ring {
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  animation: es-hold-fill 600ms linear forwards;
+}
+
+@keyframes es-hold-fill {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* Touch screens get finger-sized actions in the result viewer as well. */
+@media (any-pointer: coarse) {
+  .es-viewer button {
+    min-width: 2.5rem;
+    min-height: 2.5rem;
+  }
+}

@@ -17,6 +17,7 @@ Capture any element on a web page — including everything hidden inside its scr
 - **Complete long captures** — expand the target's internal scroll containers automatically, so content outside the viewport is included.
 - **Any element or the whole page** — hover to preview, use the wheel or `+` / `-` to switch layers, and press `Ctrl+A` to capture the full page.
 - **Drag a region** — press and drag a rectangle; on release that exact region is captured, with every scrolled pane restored at its own scroll offset, plus sticky headers and fixed overlays as you see them.
+- **Touch support** — tap to position, pinch or spread to switch layers (spreading all the way reaches the whole page), and use the 44px layer buttons plus Capture / Full page. Long-press the floating button for settings; region drag, preview zoom and pan work by touch too.
 - **High-resolution export** — 1× / 2× / 3×. Very large pages are downscaled automatically when they exceed browser canvas limits.
 - **Faithful backgrounds** — solid colors, gradients, background images and dark themes are preserved; transparent regions no longer default to white.
 - **Leaves the page alone** — by default an interaction shield keeps hover/click effects out of the capture (turn on “mouse passthrough” when you want the page's own hover); the UI lives in Shadow DOM; rendering happens in an off-screen snapshot, so page styles and scroll positions are never touched.
@@ -102,10 +103,18 @@ After selection:
 >
 > Clipboard access needs browser permission. The file picker is Chromium-only; other browsers fall back to a normal download.
 
+### Touch
+
+- Tap the page to position the target (no capture yet), use the `−` / `+` buttons to change layer, then tap **Capture**; **Full page** is the same as `Ctrl+A`.
+- With two fingers down at the same time, spread to walk outward (all the way to `<html>`, the whole page) and pinch to walk inward. Turn on Settings → Capture → Selector → “Reverse picker pinch direction” to flip it. A semi-transparent layer chip shows the depth while pinching.
+- One-finger drag still selects a region; the page does not scroll while picking, so scroll to the target first.
+- Long-press the floating button for about 0.6 s to open settings (a ring fills around it; its size stays the same). A short tap still opens the picker, and this is the settings entry on mobile browsers.
+- Touch and mouse layouts follow the last input automatically; mouse hover + click is unchanged.
+
 ### Settings
 
 - **General** — UI language, the “Advanced settings” switch (off by default; it reveals iframe depth and “Expand nested scroll areas”), and restoring defaults.
-- **Capture** — export scale, page/custom/transparent background, mouse passthrough (off by default), iframe depth for picking and rendering (2 by default, advanced).
+- **Capture** — export scale, page/custom/transparent background, mouse passthrough (off by default), reverse picker pinch direction (off by default), iframe depth for picking and rendering (2 by default, advanced).
 - **Trigger** — shortcut, floating button visibility/size and dragged position.
 - **Appearance** — light/dark mode, accent color (the script UI's highlight), selection frame color and width.
 - **Site rules** — only run on, or exclude, specific sites. Excluded pages can still be enabled temporarily from the userscript menu.

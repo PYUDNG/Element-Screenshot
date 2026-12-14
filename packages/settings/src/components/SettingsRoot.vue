@@ -176,7 +176,7 @@ onMounted(() => {
     :style="rootStyle"
     @keydown="onKeydown"
   >
-    <div class="pointer-events-auto fixed inset-0 bg-zinc-950/45" @click="close"></div>
+    <div class="pointer-events-auto fixed inset-0 touch-none bg-zinc-950/45" @click="close"></div>
 
     <div
       ref="panelRef"
@@ -188,7 +188,7 @@ onMounted(() => {
       @click.stop
     >
       <header
-        class="flex shrink-0 flex-wrap items-center gap-3 border-b border-zinc-200 px-4 py-3 dark:border-zinc-800 sm:px-5"
+        class="flex shrink-0 touch-none flex-wrap items-center gap-3 border-b border-zinc-200 px-4 py-3 dark:border-zinc-800 sm:px-5"
       >
         <div class="flex items-center gap-2 text-base font-semibold">
           <SettingsIcon :size="18" class="text-primary-600 dark:text-primary-400" />
@@ -224,7 +224,7 @@ onMounted(() => {
 
       <div class="flex min-h-0 flex-1 flex-col sm:flex-row">
         <nav
-          class="flex shrink-0 gap-1 overflow-x-auto border-b border-zinc-200 px-2 py-2 dark:border-zinc-800 sm:w-52 sm:flex-col sm:border-b-0 sm:border-r"
+          class="flex shrink-0 touch-pan-x gap-1 overflow-x-auto border-b border-zinc-200 px-2 py-2 dark:border-zinc-800 sm:w-52 sm:flex-col sm:border-b-0 sm:border-r"
           role="tablist"
           :aria-label="t('settings.tablist')"
           aria-orientation="vertical"
@@ -252,7 +252,10 @@ onMounted(() => {
           </button>
         </nav>
 
-        <main ref="contentRef" class="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6">
+        <main
+          ref="contentRef"
+          class="min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-contain px-4 py-4 sm:px-6"
+        >
           <div
             v-if="!activeTab"
             class="flex h-full flex-col items-center justify-center gap-2 py-16 text-zinc-400"
@@ -315,7 +318,7 @@ onMounted(() => {
       </div>
 
       <footer
-        class="flex shrink-0 items-center gap-3 border-t border-zinc-200 px-4 py-2.5 text-xs text-zinc-500 dark:border-zinc-800 dark:text-zinc-400"
+        class="flex shrink-0 touch-none items-center gap-3 border-t border-zinc-200 px-4 py-2.5 text-xs text-zinc-500 dark:border-zinc-800 dark:text-zinc-400"
       >
         <div class="flex min-w-0 items-center gap-1.5">
           <span v-if="controller.version" class="truncate tabular-nums">{{

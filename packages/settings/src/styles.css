@@ -19,6 +19,13 @@
     text-rendering: optimizeLegibility;
   }
 
+  .es-root button,
+  .es-root a,
+  .es-root select,
+  .es-root input {
+    touch-action: manipulation;
+  }
+
   .es-root ::-webkit-scrollbar {
     width: 10px;
     height: 10px;
@@ -33,5 +40,31 @@
 
   .es-root ::-webkit-scrollbar-track {
     background: transparent;
+  }
+}
+
+/*
+ * Fingers need bigger targets than a mouse does. Colour swatches are excluded
+ * (they are 20px squares and would turn into bars); the switch keeps its pill
+ * shape and gets a transparent pseudo-element to enlarge the hit area instead.
+ */
+@media (any-pointer: coarse) {
+  .es-root button:not([role='switch']):not([aria-label^='#']),
+  .es-root a {
+    min-width: 2.5rem;
+    min-height: 2.5rem;
+  }
+
+  .es-root select,
+  .es-root input[type='text'],
+  .es-root input[type='number'],
+  .es-root input[type='search'] {
+    min-height: 2.5rem;
+  }
+
+  .es-root [role='switch']::after {
+    content: '';
+    position: absolute;
+    inset: -8px;
   }
 }

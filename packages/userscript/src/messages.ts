@@ -33,6 +33,8 @@ const zhCN: LocaleDefinition = {
         pointerPassthrough: '鼠标穿透',
         pointerPassthroughDesc:
           '允许触发并截图渲染部分悬浮效果（受技术所限，纯 CSS 悬浮效果无法渲染进截图）。',
+        invertPinch: '反转选择器缩放手势方向',
+        invertPinchDesc: '默认双指张开选择外层，开启后张开选择内层。',
         frameDepth: 'iframe深度',
         frameDepthDesc:
           '页面中存在嵌套的多层iframe时，最多处理几层iframe。层级越多，渲染时间越长。',
@@ -83,6 +85,8 @@ const zhCN: LocaleDefinition = {
       hint: {
         pickTitle: '选择元素',
         pick: '滚轮或 + / − 切换层级 · Shift+滚轮 跳到可滚动层 · 拖动框选区域 · Ctrl+A 整页 · Esc 退出',
+        touchPick: '轻触定位 · 双指换层 · 拖动框选',
+        touchRegion: '松开手指截取所选区域',
         region: '松开鼠标截取所选区域',
         selected: 'Ctrl+C 复制 · Ctrl+S 保存',
         zoom: '滚轮或 ± 缩放 · 拖动平移',
@@ -103,7 +107,8 @@ const zhCN: LocaleDefinition = {
         copy: '复制',
         save: '保存',
         close: '关闭',
-        cancel: '取消'
+        cancel: '取消',
+        capture: '截图'
       },
       toast: {
         copied: '截图已复制到剪贴板',
@@ -120,7 +125,8 @@ const zhCN: LocaleDefinition = {
         invalidRule: '规则格式无效'
       },
       fab: {
-        label: '截图元素'
+        label: '截图元素',
+        settingsHint: '长按打开设置'
       }
     }
   }
@@ -159,6 +165,8 @@ const zhTW: LocaleDefinition = {
         pointerPassthrough: '滑鼠穿透',
         pointerPassthroughDesc:
           '允許觸發並截圖渲染部分懸浮效果（受技術所限，純 CSS 懸浮效果無法渲染進截圖）。',
+        invertPinch: '反轉選擇器縮放手勢方向',
+        invertPinchDesc: '預設雙指張開選擇外層，開啟後張開選擇內層。',
         frameDepth: 'iframe深度',
         frameDepthDesc:
           '頁面中存在巢狀的多層iframe時，最多處理幾層iframe。層級越多，轉譯時間越長。',
@@ -209,6 +217,8 @@ const zhTW: LocaleDefinition = {
       hint: {
         pickTitle: '選擇元素',
         pick: '滾輪或 + / − 切換層級 · Shift+滾輪 跳到可捲動層 · 拖曳框選區域 · Ctrl+A 整頁 · Esc 離開',
+        touchPick: '輕觸定位 · 雙指換層 · 拖曳框選',
+        touchRegion: '放開手指截取所選區域',
         region: '放開滑鼠截取所選區域',
         selected: 'Ctrl+C 複製 · Ctrl+S 儲存',
         zoom: '滾輪或 ± 縮放 · 拖曳平移',
@@ -229,7 +239,8 @@ const zhTW: LocaleDefinition = {
         copy: '複製',
         save: '儲存',
         close: '關閉',
-        cancel: '取消'
+        cancel: '取消',
+        capture: '截圖'
       },
       toast: {
         copied: '截圖已複製到剪貼簿',
@@ -246,7 +257,8 @@ const zhTW: LocaleDefinition = {
         invalidRule: '規則格式無效'
       },
       fab: {
-        label: '截圖元素'
+        label: '截圖元素',
+        settingsHint: '長按開啟設定'
       }
     }
   }
@@ -285,6 +297,9 @@ const en: LocaleDefinition = {
         pointerPassthrough: 'Mouse passthrough',
         pointerPassthroughDesc:
           'Let picking trigger hover effects, and capture the ones the page renders. Effects that exist only as CSS :hover rules cannot be rendered into the capture.',
+        invertPinch: 'Reverse picker pinch direction',
+        invertPinchDesc:
+          'By default spreading two fingers selects outer layers; turn this on to select inner layers instead.',
         frameDepth: 'iframe depth',
         frameDepthDesc:
           'How many levels of nested iframes to handle. Every extra level takes longer to render.',
@@ -339,6 +354,8 @@ const en: LocaleDefinition = {
       hint: {
         pickTitle: 'Pick an element',
         pick: 'Wheel or + / − to change layer · Shift+wheel jumps to a scroll container · Drag to select a region · Ctrl+A full page · Esc to exit',
+        touchPick: 'Tap to position · Pinch to switch layer · Drag to select a region',
+        touchRegion: 'Release to capture the selected region',
         region: 'Release to capture the selected region',
         selected: 'Ctrl+C to copy · Ctrl+S to save',
         zoom: 'Wheel or ± to zoom · Drag to pan',
@@ -359,7 +376,8 @@ const en: LocaleDefinition = {
         copy: 'Copy',
         save: 'Save',
         close: 'Close',
-        cancel: 'Cancel'
+        cancel: 'Cancel',
+        capture: 'Capture'
       },
       toast: {
         copied: 'Screenshot copied to clipboard',
@@ -376,7 +394,8 @@ const en: LocaleDefinition = {
         invalidRule: 'Invalid rule'
       },
       fab: {
-        label: 'Capture element'
+        label: 'Capture element',
+        settingsHint: 'Long-press for settings'
       }
     }
   }

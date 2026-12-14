@@ -36,6 +36,13 @@ export function createSettingsTabs(): SettingsTab[] {
               default: false
             },
             {
+              type: 'switch',
+              key: 'picker.invertPinch',
+              label: 'app.field.invertPinch',
+              description: 'app.field.invertPinchDesc',
+              default: false
+            },
+            {
               type: 'select',
               key: 'picker.frameDepth',
               label: 'app.field.frameDepth',
