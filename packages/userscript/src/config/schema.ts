@@ -235,6 +235,28 @@ export function createSettingsTabs(): SettingsTab[] {
               unit: 'px'
             }
           ]
+        },
+        {
+          id: 'layering',
+          title: 'app.group.layering',
+          fields: [
+            {
+              /*
+               * No value is right for every page: the script shares the layer
+               * with page widgets, other userscripts and extension overlays, and
+               * the one that paints last wins. One below the maximum keeps the
+               * settings panel on top by default.
+               */
+              type: 'number',
+              key: 'ui.zIndex',
+              label: 'app.field.zIndex',
+              description: 'app.field.zIndexDesc',
+              default: 2147483646,
+              min: 0,
+              max: 2147483647,
+              step: 1
+            }
+          ]
         }
       ]
     },

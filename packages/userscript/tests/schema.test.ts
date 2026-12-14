@@ -39,7 +39,11 @@ describe('settings schema', () => {
   })
 
   it('owns the theme and the selection frame in the appearance tab', () => {
-    expect(tab('appearance').groups.map((item) => item.id)).toEqual(['theme', 'frame'])
+    expect(tab('appearance').groups.map((item) => item.id)).toEqual([
+      'theme',
+      'frame',
+      'layering'
+    ])
     expect(group('appearance', 'theme').fields.map((field) => field.key)).toEqual([
       'theme',
       'ui.primary'
@@ -48,6 +52,19 @@ describe('settings schema', () => {
       'capture.borderColor',
       'capture.borderWidth'
     ])
+    expect(group('appearance', 'layering').fields.map((field) => field.key)).toEqual(['ui.zIndex'])
+  })
+
+  it('keeps the UI z-index adjustable within the CSS range', () => {
+    const field = group('appearance', 'layering').fields[0]
+    expect(field?.type).toBe('number')
+    expect(field).toMatchObject({
+      key: 'ui.zIndex',
+      default: 2_147_483_646,
+      min: 0,
+      max: 2_147_483_647,
+      step: 1
+    })
   })
 
   it('hides the advanced fields while the switch is off', () => {

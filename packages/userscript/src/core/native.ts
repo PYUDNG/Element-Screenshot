@@ -184,6 +184,13 @@ function getter(
   return descriptor?.get
 }
 
+/** Read a method (a data property) off a prototype, the way `getter()` reads an accessor. */
+function method(prototype: object | undefined, property: string): AnyMethod | undefined {
+  if (!prototype) return undefined
+  const descriptor = Object.getOwnPropertyDescriptor(prototype, property)
+  return typeof descriptor?.value === 'function' ? (descriptor.value as AnyMethod) : undefined
+}
+
 /**
  * Capture the browser capabilities used by the capture path before page
  * scripts can replace them. This is not a clean realm: page CSS, DOM
@@ -220,7 +227,13 @@ export function createNativeSnapshot(win: BrowserWindow = window): NativeSnapsho
   const documentCreateElementNS = documentProto.createElementNS
   const documentCreateTextNode = documentProto.createTextNode
   const documentElementsFromPoint = documentProto.elementsFromPoint
-  const shadowElementsFromPoint = getter(win.ShadowRoot?.prototype, 'elementsFromPoint')
+  /*
+   * `elementsFromPoint` is a plain method, not an accessor: reading it with
+   * `getter()` returned undefined, so every shadow-root hit test fell through to
+   * the Document method and threw `Illegal invocation`. The picker's walk then
+   * gave up at the first shadow host.
+   */
+  const shadowElementsFromPoint = method(win.ShadowRoot?.prototype, 'elementsFromPoint')
   const documentStyleSheets = getter(documentProto, 'styleSheets')
   const documentElement = getter(documentProto, 'documentElement')
   const documentBody = getter(documentProto, 'body')
@@ -442,15 +455,17 @@ export function createNativeSnapshot(win: BrowserWindow = window): NativeSnapsho
     getComputedStyle,
     getBoundingClientRect: (element) => getBoundingClientRect.call(element),
     elementsFromPoint: (root, x, y) => {
-      const method =
-        root.nodeType === 11 && shadowElementsFromPoint
-          ? shadowElementsFromPoint
-          : documentElementsFromPoint
-      const result = call<Element[]>(
-        (method ?? root.elementsFromPoint) as unknown as AnyMethod,
-        root,
-        [x, y]
-      )
+      /*
+       * Prefer the captured prototype method, then whatever the receiver itself
+       * exposes (jsdom and a few embedded runtimes only have the instance one).
+       * A Document method is never a valid receiver for a ShadowRoot: it throws
+       * `Illegal invocation` instead of returning an empty list.
+       */
+      const source =
+        root.nodeType === 11
+          ? (shadowElementsFromPoint ?? root.elementsFromPoint)
+          : (documentElementsFromPoint ?? root.elementsFromPoint)
+      const result = call<Element[]>(source as unknown as AnyMethod, root, [x, y])
       return Array.from(result)
     },
     cloneNode: <T extends Node>(node: T, deep = false): T =>

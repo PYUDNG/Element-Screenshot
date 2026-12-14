@@ -5,6 +5,7 @@ import {
   elementLabel,
   getElementStack,
   getTargetBox,
+  isUiElement,
   resolveCandidate
 } from '../src/core/target'
 
@@ -51,6 +52,62 @@ describe('element stack', () => {
     const stack = getElementStack(5, 5)
     expect(stack[0]).toBe(inner)
     expect(stack).toContain(host)
+  })
+
+  it('drops the script UI before choosing which shadow root to pierce', () => {
+    // The UI host is a full-screen fixed layer, so the browser reports it as the
+    // topmost element. Descending into it would find only the picker's own
+    // capture surface and stop there.
+    const ui = document.createElement('div')
+    ui.setAttribute('data-element-screenshot-root', '')
+    document.body.appendChild(ui)
+    const uiShadow = ui.attachShadow({ mode: 'open' })
+    const surface = document.createElement('div')
+    uiShadow.appendChild(surface)
+    Object.defineProperty(uiShadow, 'elementsFromPoint', {
+      configurable: true,
+      value: vi.fn(() => [surface])
+    })
+
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const shadow = host.attachShadow({ mode: 'open' })
+    const inner = document.createElement('span')
+    shadow.appendChild(inner)
+    Object.defineProperty(shadow, 'elementsFromPoint', {
+      configurable: true,
+      value: vi.fn(() => [inner])
+    })
+
+    Object.defineProperty(document, 'elementsFromPoint', {
+      configurable: true,
+      value: vi.fn(() => [ui, host, document.body])
+    })
+
+    const stack = getElementStack(5, 5)
+    expect(stack[0]).toBe(inner)
+    expect(stack).not.toContain(ui)
+    expect(stack).not.toContain(surface)
+  })
+
+  it('recognises UI nodes that live inside the shadow root', () => {
+    const ui = document.createElement('div')
+    ui.setAttribute('data-element-screenshot-root', '')
+    document.body.appendChild(ui)
+    const uiShadow = ui.attachShadow({ mode: 'open' })
+    const surface = document.createElement('div')
+    uiShadow.appendChild(surface)
+
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const pageShadow = host.attachShadow({ mode: 'open' })
+    const inner = document.createElement('span')
+    pageShadow.appendChild(inner)
+
+    expect(isUiElement(surface)).toBe(true)
+    expect(isUiElement(ui)).toBe(true)
+    expect(isUiElement(inner)).toBe(false)
+    expect(isUiElement(host)).toBe(false)
   })
 })
 

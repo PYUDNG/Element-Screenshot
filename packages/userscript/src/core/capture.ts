@@ -776,9 +776,30 @@ function pinFrameSticky(root: Element): void {
   }
 }
 
+/**
+ * `Node.contains()` stops at a shadow boundary. A recorded frame may sit inside
+ * the open shadow root of the render root (a player embedded in a web
+ * component), so containment has to be walked across that boundary — otherwise
+ * the frame is never painted and the box stays empty.
+ */
+function containsNode(root: Element, node: Node): boolean {
+  let current: Node | null = node
+  let guard = 0
+  while (current && guard < 512) {
+    guard += 1
+    if (current === root) return true
+    if (current.parentNode) {
+      current = current.parentNode
+      continue
+    }
+    current = (current as ShadowRoot).host ?? null
+  }
+  return false
+}
+
 /** Frames html-to-image will paint: the ones inside the clone root. */
 function framesInside(root: Element, frames: readonly FrameRecord[]): FrameRecord[] {
-  return frames.filter((frame) => frame.copy === root || root.contains(frame.copy))
+  return frames.filter((frame) => frame.copy === root || containsNode(root, frame.copy))
 }
 
 /** Frames whose box intersects the dragged rectangle, in viewport coordinates. */

@@ -34,16 +34,45 @@ const IGNORED_TAGS = new Set([
   'TEMPLATE'
 ])
 
+const UI_ROOT_ATTRIBUTE = 'data-element-screenshot-root'
+
+/**
+ * True for the script's own UI, including the nodes inside its shadow root.
+ *
+ * `closest()` stops at a shadow boundary, so the host attribute has to be
+ * looked up tree by tree. Without that walk the picker's own full-screen
+ * capture surface is a valid target: it lives in the UI's shadow root, covers
+ * the viewport and accepts pointer events.
+ */
 export function isUiElement(element: Element): boolean {
-  return element.closest('[data-element-screenshot-root]') !== null
+  let node: Element | null = element
+  let guard = 0
+  while (node && guard < 64) {
+    guard += 1
+    if (node.hasAttribute(UI_ROOT_ATTRIBUTE)) return true
+    if (node.parentElement) {
+      node = node.parentElement
+      continue
+    }
+    const root = node.getRootNode()
+    node = root.nodeType === 11 ? (root as ShadowRoot).host : null
+  }
+  return false
 }
 
 /**
  * Returns every element under the point, topmost first, including open shadow
  * roots. Closed shadow roots cannot be pierced and resolve to their host.
+ *
+ * The script's own host is a full-screen fixed layer, so it is always the
+ * topmost entry of the document stack. It is dropped before the walk chooses a
+ * shadow host to descend into; otherwise the walk would enter the UI's own
+ * shadow root and stop there instead of reaching the page's shadow content.
  */
 export function getElementStack(x: number, y: number, doc: Document = document): Element[] {
-  let stack = Array.from(native.elementsFromPoint(doc, x, y))
+  let stack = Array.from(native.elementsFromPoint(doc, x, y)).filter(
+    (element) => !isUiElement(element)
+  )
   let top: Element | undefined = stack[0]
   let guard = 0
 
@@ -51,7 +80,9 @@ export function getElementStack(x: number, y: number, doc: Document = document):
     guard += 1
     let inner: Element[]
     try {
-      inner = Array.from(native.elementsFromPoint(top.shadowRoot, x, y))
+      inner = Array.from(native.elementsFromPoint(top.shadowRoot, x, y)).filter(
+        (element) => !isUiElement(element)
+      )
     } catch {
       break
     }
@@ -66,7 +97,6 @@ export function getElementStack(x: number, y: number, doc: Document = document):
     if (seen.has(element)) continue
     seen.add(element)
     if (IGNORED_TAGS.has(element.tagName)) continue
-    if (isUiElement(element)) continue
     result.push(element)
   }
   return result

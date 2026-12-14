@@ -35,6 +35,7 @@ import InPageApp from './InPageApp.vue'
 import type { ShotAppApi, ShotState, ToastTone } from './api'
 import { freeRatio, placeStored, readDock, resolveDrop, clampToViewport } from './fab-position'
 import type { FabViewport } from './fab-position'
+import { resolveUiZIndex } from './z-index'
 
 export interface ShotAppOptions {
   settings: SettingsController
@@ -128,6 +129,7 @@ export class ShotApp implements ShotAppApi {
   private guardsInstalled = false
   private cancelKeyInstalled = false
   private stopSettingsWatch: (() => void) | null = null
+  private stopZIndexWatch: (() => void) | null = null
   /**
    * Frames that just failed to answer a hover. Every mouse move would otherwise
    * pay another timeout; the frame gets asked again once the deadline passes,
@@ -178,8 +180,7 @@ export class ShotApp implements ShotAppApi {
     if (this.host) return
     const host = native.document.createElement('div')
     native.setAttribute(host, UI_ROOT_ATTRIBUTE, '')
-    host.style.cssText =
-      'position:fixed;inset:0;z-index:2147483646;pointer-events:none;color-scheme:normal;'
+    host.style.cssText = `position:fixed;inset:0;z-index:${this.uiZIndex()};pointer-events:none;color-scheme:normal;`
     const shadow = host.attachShadow({ mode: 'open' })
     applyShadowStyles(shadow, this.styles)
     const container = native.document.createElement('div')
@@ -205,6 +206,20 @@ export class ShotApp implements ShotAppApi {
       ],
       () => this.repositionFab()
     )
+    this.stopZIndexWatch = watch(
+      () => this.settings.get('ui.zIndex'),
+      () => this.applyZIndex()
+    )
+  }
+
+  /** The canvas layer the whole in-page UI lives on. */
+  private uiZIndex(): number {
+    return resolveUiZIndex(this.settings.get('ui.zIndex'))
+  }
+
+  private applyZIndex(): void {
+    if (!this.host) return
+    this.host.style.zIndex = String(this.uiZIndex())
   }
 
   dispose(): void {
@@ -212,6 +227,8 @@ export class ShotApp implements ShotAppApi {
     this.picker.stop()
     this.stopSettingsWatch?.()
     this.stopSettingsWatch = null
+    this.stopZIndexWatch?.()
+    this.stopZIndexWatch = null
     this.app?.unmount()
     this.app = null
     this.host?.remove()

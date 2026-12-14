@@ -27,8 +27,6 @@
 
 完整清单看 `CHANGELOG.md` 的 `[0.9.2]`（`Referer` 重试修复，见 `docs/resource-fetching.md`；其余同 0.9.1），行为规则见下文各小节。先记住这四条：选择器双层框与 `scrollContainerInfo()`；iframe 视口合成 + helper 桥（协议 `/7` 密封）；`picker.frameDepth` 同时管选取与渲染（默认 2、上限 6）；版本化信封（`packages/versioned-storage` 的 `createDomain`，见 `docs/settings-migrations.md`）。
 
-`FrameRecord` 的几何字段（`rect` / `radius`）在 `38b1696` 删掉，改成渲染时从 `copy` 量。
-
 ## 文档同步规则
 
 每次重大更改或发版后，必须在同一轮对话中同步更新：
@@ -268,7 +266,8 @@ Greasyfork 要求非压缩代码，因此用户脚本构建保持 `minify: false
 ### 元素选择器（picker）
 
 - 层级栈来自 `getElementStack()`（topmost first），`picker.refresh()` 会 `reverse()` 成「外层在前」，所以 `index 0` 是最外层、默认选中最内层。单元测试里 mock 的 `getElementStack` 必须按**topmost first** 给，否则断言会全部错位。
-- 「可滚动」的判定统一在 `core/scroll-axis.ts` 的 `scrollContainerInfo()`：`overflow-x/y` 属于 `SCROLL_OVERFLOW`（`auto|scroll|overlay`）**且**该轴真的溢出 >1px。`overflow: hidden` 不算——它只是布局裁剪，用户没法滚过去看被裁的内容。picker 的徽标、`getTargetBox()` 的扩张、区域截图的切片收集都走同一个谓词，三处不能各写一套。历史坑：旧判定只看 `scrollHeight > clientHeight + 1`，30×30 的图标按钮因为行高多 1px 就被标成「含滚动内容」。
+- **shadow root**：穿透靠 `ShadowRoot.prototype.elementsFromPoint`——它是方法不是 getter，用 `getter()` 取只会拿到 `undefined`，回退到 Document 方法就抛 `Illegal invocation`，穿透循环被 catch 吞掉。穿透前先按 `getRootNode().host` 链滤掉自己的 UI（`isUiElement()` 也走这条链；`closest()` 跨不出边界），否则会钻进 UI 的 shadow root 并把 pick surface 当目标。closed root 只到 host。
+- 「可滚动」的判定统一在 `core/scroll-axis.ts` 的 `scrollContainerInfo()`：`overflow-x/y` 属于 `SCROLL_OVERFLOW`（`auto|scroll|overlay`）**且**该轴真的溢出 >1px。`overflow: hidden` 不算——它只是布局裁剪，用户没法滚过去看被裁的内容。picker 的徽标、`getTargetBox()` 的扩张、区域截图的切片收集都走同一个谓词，三处不能各写一套。
 - 框分两层：**实线**是 `getVisibleBox()`（屏幕上看到的 border box，根元素是视口），**虚线**是 `getTargetBox()`（展开滚动内容后的截图尺寸）。两者不一致时才画虚线，否则看起来像重影。
 - 徽标文案带轴向和数量（`可滚动 ↓2341px` / `→2400px` / `↕`），因为「这一层会不会变长、变多长」才是用户要判断的信息；单纯标「可滚动」和三格尺寸数字混在一起反而看不懂。
 - `Shift+滚轮` / `Shift+↑↓` 由 `picker.cycleScroll()` 直接跳到上/下一个滚动容器。滚轮已经占用普通层级切换，用 Shift 区分；部分平台按住 Shift 会把纵向滚轮挪到 `deltaX`，所以方向取 `deltaY || deltaX`。
@@ -278,7 +277,7 @@ Greasyfork 要求非压缩代码，因此用户脚本构建保持 `minify: false
 ### 设置面板结构（0.9.0 之后）
 
 - Tab：**通用（库内置）→ 截图 → 触发 → 外观 → 站点**，`createSettingsTabs()` 只给后四个。通用内是 `语言`（内置）→ `高级`（`registerGroup('general', …, 1)` 插中间，索引刻意）→ `重置`。
-- 外观：`主题`（`theme` + `ui.primary`）+ `选择框`。主题字段由 **app 声明** `key: 'theme'` 即从通用搬走（库只在 `hasFieldKey('theme')` 为假时才加），内置组标题随之变成 `settings.builtin.languageGroup`。
+- 外观：`主题`（`theme` + `ui.primary`）+ `选择框` + `层级`（`ui.zIndex`）。主题字段由 **app 声明** `key: 'theme'` 即从通用搬走（库只在 `hasFieldKey('theme')` 为假时才加），内置组标题随之变成 `settings.builtin.languageGroup`。
 - 高级门控：`isAdvanced(values)`（= `values['ui.advanced'] === true`）挂到字段 `visible`。库会丢掉「字段全隐藏的组」和「组全空」的 Tab，搜索同样遵守；隐藏不重置值。
 - 主题色：只用语义色 `primary-*`，**别再写 `blue-*`**。`packages/settings/src/primary.css` 的 `@theme` 是静态回退，`@layer base` 的 `@supports (color: color-mix(...))` 从 `--es-primary` 混出 6 个 `--color-primary-*`（明度锚点同原来的蓝）；加色阶要改两段。
 - `--es-primary` 只写在自己的根节点：面板用 `createSettings({ variables })`（绑 `.es-root` 的 `:style`），页内 UI 用 `InPageApp.vue` 的 `.es-ui-root`。别写 `document.documentElement`。
@@ -286,7 +285,6 @@ Greasyfork 要求非压缩代码，因此用户脚本构建保持 `minify: false
 ### 设置面板的项目链接
 
 - `createSettings({ links })` 接收 `{ id, label, href, icon }`，渲染在 footer 版本号后面，`target=_blank` + `rel="noopener noreferrer"`，`label` 同时用作 `title` 和 `aria-label`。
-- 品牌图标在 `packages/settings/src/icons.ts`：GitHub 是 `createSolidIcon`（填充路径，stroke 关掉），Greasyfork 是描边的叉子+油滴。
 - URL 常量在 `packages/userscript/src/config/links.ts`；仓库或 Greasyfork ID 变化时只改这里。
 
 ### html-to-image / 浏览器 API
@@ -441,10 +439,6 @@ Greasyfork 要求非压缩代码，因此用户脚本构建保持 `minify: false
 - `paintFrames()` 先 `Promise.all` 发所有 helper 请求，再串行处理本地兜底（同一个 realm 的字体源切换、canvas、内存都不该并发）；每张图仍逐个 `blobToDataUrl` + 写回背景。取消时 `requestFrameImage()` 也发 `cancel`（以前只有 `capture` 会）。helper 的「同时只渲染一个」不变，只是**各个帧的 helper** 现在同时开工。
 - 同站帧共享一个渲染进程/线程，并行只省掉「排队等」；实测本机 2 帧 2.2～3.0 秒、1 帧 1.55 秒（两个 loopback origin 也在同一进程）。真正跨站的帧才拿得到 max 而不是 sum。
 
-### 已验证（真实浏览器）
-
-像素级证据、测量数字与自动化坑都在 `docs/frame-verification.md`，每轮新增的验证追加在那里。
-
 ### 下一步（按顺序）
 
 1. `0.9.2` 已发布（`Referer` 重试修复）；`main` 之后的新改动按 `0.9.3` 起算。
@@ -453,6 +447,7 @@ Greasyfork 要求非压缩代码，因此用户脚本构建保持 `minify: false
 ### 关键约束（别踩）
 
 - 截图里**不画滚动条**：`replaceScrollbars()` 把滚动条厚度换成 padding 再 `scrollbar-width: none`（html-to-image 会把滚动条宽度扣两次，见 `docs/page-canvas.md`）；UI 字号钉在 `packages/settings/src/ui-scale.css`（16px），不跟页面 `html` 字号走。
+- 页内 UI 的 z-index 是设置项 `ui.zIndex`（默认 2147483646；设置面板固定 2147483647，总在上面）。被页面或别的脚本浮层盖住时让用户调高，别再写死。
 - 帧渲染用的是**帧自己的文档**：背景、`color-scheme`、`@font-face` 都跟帧走（兜底路径也靠 `native.fontSource` 切过去，见「帧的字体与并行渲染」）。
 - 展开语义（2026-11-12 用户确认，是设计不是缺口）：只有**被选中的截图根元素**被展开撑高；子元素默认不展开，除非用户打开「递归展开子元素」。iframe 同理——只有 iframe 自己是根时才展开、撑高、整页渲染，否则只画当前可见视口。
 - 每个帧都是一次独立 html-to-image 渲染：整页截图里有 N 个帧就多 N 次渲染；没有 helper 的帧只多等一次 400ms 探测窗口。日志里出现 `[element-screenshot] frame render failed:` / `frame helper failed:` 表示该帧降级成空盒。

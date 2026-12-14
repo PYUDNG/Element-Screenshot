@@ -6,6 +6,27 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- The script's own overlay has an adjustable z-index (**Appearance → Layering**,
+  `ui.zIndex`, default `2147483646`). Page widgets, other userscripts and extension
+  overlays all compete for the same layer; raising the value brings the picker and
+  the preview back on top, lowering it stops the script from covering something it
+  should not. Values are clamped to the CSS range and the settings panel stays one
+  level above whatever is chosen.
+
+### Fixed
+
+- Elements inside open shadow roots can be picked again. The pointer walk read
+  `ShadowRoot.prototype.elementsFromPoint` as an accessor, which returns
+  `undefined`, and then called the Document method with a shadow root — that throws
+  `Illegal invocation`, so the walk stopped at the host. The script's own
+  full-screen host is now dropped *before* the walk picks a shadow root to descend
+  into, and UI nodes are recognised across shadow boundaries.
+- A frame that lives inside an open shadow root is painted into the capture.
+  Containment was tested with `Node.contains()`, which stops at the shadow boundary,
+  so the frame's box stayed empty.
+
 ## [0.9.2] - 2026-12-14
 
 ### Fixed

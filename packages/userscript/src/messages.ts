@@ -24,7 +24,8 @@ const zhCN: LocaleDefinition = {
         output: '输出',
         shortcut: '快捷键',
         fab: '悬浮按钮',
-        rules: '加载策略'
+        rules: '加载策略',
+        layering: '层级'
       },
       field: {
         shortcut: '触发快捷键',
@@ -59,6 +60,9 @@ const zhCN: LocaleDefinition = {
           '默认只展开选中元素自己的滚动内容。开启后还会递归展开内部的滚动子区域，外层元素会被撑高、重新排版。',
         primaryColor: '主题色',
         primaryColorDesc: '脚本界面的强调色，影响设置面板、悬浮按钮、选择器和结果预览。',
+        zIndex: '界面层级',
+        zIndexDesc:
+          '脚本浮层（选择器、预览）使用的 z-index。被页面或其他脚本的浮层盖住时调高，盖住页面内容时调低，最大 2147483647。设置面板始终在它上面。',
         advanced: '高级设置',
         advancedDesc: '显示偏技术向的设置项，例如 iframe 深度与展开内部滚动区域。',
         fabShow: '显示悬浮按钮',
@@ -146,7 +150,8 @@ const zhTW: LocaleDefinition = {
         output: '輸出',
         shortcut: '快速鍵',
         fab: '懸浮按鈕',
-        rules: '載入策略'
+        rules: '載入策略',
+        layering: '層級'
       },
       field: {
         shortcut: '觸發快速鍵',
@@ -181,6 +186,9 @@ const zhTW: LocaleDefinition = {
           '預設只展開選取元素自己的捲動內容。開啟後還會遞迴展開內部的捲動子區域，外層元素會被撐高、重新排版。',
         primaryColor: '主題色',
         primaryColorDesc: '腳本介面的強調色，影響設定面板、懸浮按鈕、選擇器與結果預覽。',
+        zIndex: '介面層級',
+        zIndexDesc:
+          '腳本浮層（選擇器、預覽）使用的 z-index。被頁面或其他腳本的浮層蓋住時調高，蓋住頁面內容時調低，最大 2147483647。設定面板始終在它上面。',
         advanced: '進階設定',
         advancedDesc: '顯示偏技術向的設定項目，例如 iframe 深度與展開內部捲動區域。',
         fabShow: '顯示懸浮按鈕',
@@ -268,7 +276,8 @@ const en: LocaleDefinition = {
         output: 'Output',
         shortcut: 'Shortcut',
         fab: 'Floating button',
-        rules: 'Loading policy'
+        rules: 'Loading policy',
+        layering: 'Layering'
       },
       field: {
         shortcut: 'Trigger shortcut',
@@ -306,6 +315,9 @@ const en: LocaleDefinition = {
         primaryColor: 'Accent color',
         primaryColorDesc:
           'Accent used across the script UI: settings panel, floating button, picker and result viewer.',
+        zIndex: 'UI z-index',
+        zIndexDesc:
+          'The z-index of the script overlay (picker, preview). Raise it when a page or another script covers it, lower it when it covers something it should not. Maximum 2147483647; the settings panel always stays above.',
         advanced: 'Advanced settings',
         advancedDesc:
           'Show the technical settings, such as iframe depth and expanding nested scroll areas.',

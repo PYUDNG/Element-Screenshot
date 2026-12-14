@@ -1145,6 +1145,32 @@ describe('iframe compositing', () => {
     expect(fontEmbedMock).toHaveBeenCalledTimes(2)
   })
 
+  it('paints a frame that lives inside an open shadow root', async () => {
+    const root = document.createElement('section')
+    document.body.append(root)
+    const shadow = root.attachShadow({ mode: 'open' })
+    const copy = document.createElement('iframe')
+    shadow.append(copy)
+    const record = frameRecord(copy, document)
+    addFrame(record)
+    mockSnapshots([record])
+    vi.spyOn(native, 'getBoundingClientRect').mockImplementation((element) =>
+      element === copy ? rectOf(300, 200) : rectOf(0, 0)
+    )
+    const calls = observeCalls()
+
+    await captureElement(root, {
+      box: { left: 0, top: 0, width: 400, height: 300 },
+      pixelRatio: 2,
+      background: { mode: 'transparent' }
+    })
+
+    // `contains()` stops at the shadow boundary; without the walk across it the
+    // frame is treated as outside the clone root and its box stays empty.
+    expect(calls).toHaveLength(2)
+    expect(copy.style.getPropertyValue('background-image')).toContain('url("data:image/png')
+  })
+
   it('reads the fonts of the frame document, not of the page', async () => {
     const root = document.createElement('section')
     document.body.append(root)
