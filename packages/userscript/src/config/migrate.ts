@@ -14,6 +14,9 @@ export const SETTINGS_DOMAIN_KEY = 'settings'
  */
 const LEGACY_ISOLATION_KEY = 'capture.pointerIsolation'
 const POINTER_PASSTHROUGH_KEY = 'capture.pointerPassthrough'
+/** Reserved: the pre-release pinch-only switch became the shared zoom switch. */
+const LEGACY_INVERT_PINCH_KEY = 'picker.invertPinch'
+const INVERT_ZOOM_KEY = 'picker.invertZoom'
 
 function parseRecord(value: string): Record<string, unknown> | null {
   if (!value) return null
@@ -55,4 +58,25 @@ const invertPointerSwitch: DomainStep = {
   }
 }
 
-export const SETTINGS_STEPS = [invertPointerSwitch] as const
+/**
+ * Generation 2: the release has not shipped the pinch-only switch, but a build
+ * from `main` could already have stored it. Keep that choice — it was the same
+ * boolean, now applied to the wheel and the +/− controls as well. The new key
+ * wins if both exist; a non-boolean legacy value is dropped.
+ */
+const renameInvertPinch: DomainStep = {
+  id: 2,
+  run(value) {
+    const record = parseRecord(value)
+    if (!record || !(LEGACY_INVERT_PINCH_KEY in record)) return value
+
+    const inverted = record[LEGACY_INVERT_PINCH_KEY]
+    delete record[LEGACY_INVERT_PINCH_KEY]
+    if (typeof inverted === 'boolean' && !(INVERT_ZOOM_KEY in record)) {
+      record[INVERT_ZOOM_KEY] = inverted
+    }
+    return JSON.stringify(record)
+  }
+}
+
+export const SETTINGS_STEPS = [invertPointerSwitch, renameInvertPinch] as const

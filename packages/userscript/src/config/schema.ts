@@ -37,9 +37,9 @@ export function createSettingsTabs(): SettingsTab[] {
             },
             {
               type: 'switch',
-              key: 'picker.invertPinch',
-              label: 'app.field.invertPinch',
-              description: 'app.field.invertPinchDesc',
+              key: 'picker.invertZoom',
+              label: 'app.field.invertZoom',
+              description: 'app.field.invertZoomDesc',
               default: false
             },
             {
@@ -237,6 +237,17 @@ export function createSettingsTabs(): SettingsTab[] {
               label: 'app.field.borderWidth',
               description: 'app.field.borderWidthDesc',
               default: 2,
+              min: 1,
+              max: 8,
+              step: 1,
+              unit: 'px'
+            },
+            {
+              type: 'range',
+              key: 'capture.crosshairWidth',
+              label: 'app.field.crosshairWidth',
+              description: 'app.field.crosshairWidthDesc',
+              default: 1,
               min: 1,
               max: 8,
               step: 1,

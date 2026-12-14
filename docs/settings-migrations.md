@@ -74,11 +74,12 @@ for step in steps（按 id 升序）
 | id | 内容 |
 | --- | --- |
 | 1 | `capture.pointerIsolation` → `capture.pointerPassthrough`（布尔取反）；新键已存在则新键优先；非布尔值只删旧键 |
+| 2 | 未发版的 `picker.invertPinch` → `picker.invertZoom`（布尔原样搬过去）；新键已存在则新键优先；非布尔值只删旧键 |
 
 规则：
 
 - 步骤**只对存在的字段动手**，空载荷上必须能空转。
-- 退役键名（`capture.pointerIsolation`）永久保留、**禁止复用**：世代 0 的 blob 会被 step 1 改写，复用会让新设置继承旧语义。
+- 退役键名（`capture.pointerIsolation`、`picker.invertPinch`）永久保留、**禁止复用**：旧 blob 会被对应步骤改写，复用会让新设置继承旧语义。
 - 加步骤时：新 id 必须大于所有已有 id，且注明它读的是「上一代的载荷」。
 
 ## 第二个数据域出现时

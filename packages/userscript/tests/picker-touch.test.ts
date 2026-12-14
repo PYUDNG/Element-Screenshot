@@ -4,7 +4,7 @@ import {
   ElementPicker,
   PINCH_JOIN_MS,
   PINCH_STEP_RATIO,
-  pinchLayerDelta
+  zoomLayerDelta
 } from '../src/core/picker'
 import type { ElementPickerOptions } from '../src/core/picker'
 
@@ -351,10 +351,10 @@ describe('touch picker', () => {
   })
 
   it('maps spreading to outer layers by default and reverses it on request', () => {
-    expect(pinchLayerDelta(true, false)).toBe(-1)
-    expect(pinchLayerDelta(false, false)).toBe(1)
-    expect(pinchLayerDelta(true, true)).toBe(1)
-    expect(pinchLayerDelta(false, true)).toBe(-1)
+    expect(zoomLayerDelta(true, false)).toBe(-1)
+    expect(zoomLayerDelta(false, false)).toBe(1)
+    expect(zoomLayerDelta(true, true)).toBe(1)
+    expect(zoomLayerDelta(false, true)).toBe(-1)
   })
 
   it('uses the configured pinch step ratio', () => {

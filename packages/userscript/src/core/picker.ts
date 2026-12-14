@@ -29,6 +29,8 @@ export interface ElementPickerOptions {
   onPinch?: (active: boolean) => void
   /** One pinch step: true when the fingers spread, false when they close. */
   onPinchStep?: (spread: boolean) => void
+  /** The user reversed the default zoom direction (wheel, +/−, pinch). */
+  isZoomInverted?: () => boolean
   /** The layer lookup is waiting for a frame bridge answer. */
   onResolveChange?: (resolving: boolean) => void
 }
@@ -88,11 +90,12 @@ const CLICK_SUPPRESS_MS = 500
 const TOUCH_REPOSITION_SLOP = 4
 
 /**
- * Layer delta for one pinch step: spreading the fingers walks outward, toward
- * `<html>`, unless the user reversed the direction (the inverted setting).
+ * Layer delta for one zoom step in the default direction of that input: wheel
+ * up, `+`, and spreading two fingers walk outward, toward `<html>`, unless the
+ * user reversed the zoom direction (the inverted setting).
  */
-export function pinchLayerDelta(spread: boolean, inverted: boolean): number {
-  return spread !== inverted ? -1 : 1
+export function zoomLayerDelta(outward: boolean, inverted: boolean): number {
+  return outward !== inverted ? -1 : 1
 }
 
 /** The picker that owns the always-on listeners; there is one per page. */
@@ -283,6 +286,16 @@ export class ElementPicker {
     if (next === this.index) return
     this.index = next
     this.emitHover()
+  }
+
+  /**
+   * Walk the layer stack for one zoom input. `outward` is that input's default
+   * direction: wheel up, `+`, and a spreading pinch walk outward toward
+   * `<html>`; wheel down, `−`, and a closing pinch walk inward. The user's
+   * reversed-direction setting flips all of them together.
+   */
+  zoom(outward: boolean): void {
+    this.cycle(zoomLayerDelta(outward, this.options.isZoomInverted?.() ?? false))
   }
 
   /**
@@ -768,8 +781,8 @@ export class ElementPicker {
       if (direction) this.cycleScroll(direction > 0 ? 1 : -1)
       return
     }
-    if (event.deltaY > 0) this.cycle(1)
-    else if (event.deltaY < 0) this.cycle(-1)
+    if (event.deltaY > 0) this.zoom(false)
+    else if (event.deltaY < 0) this.zoom(true)
   }
 
   private readonly handleKeyDown = (event: KeyboardEvent): void => {
@@ -813,14 +826,28 @@ export class ElementPicker {
       return
     }
 
-    if (key === '+' || key === '=' || key === 'ArrowDown' || key === 'PageDown') {
+    if (key === '+' || key === '=') {
+      event.preventDefault()
+      event.stopImmediatePropagation()
+      this.zoom(true)
+      return
+    }
+
+    if (key === '-' || key === '_') {
+      event.preventDefault()
+      event.stopImmediatePropagation()
+      this.zoom(false)
+      return
+    }
+
+    if (key === 'ArrowDown' || key === 'PageDown') {
       event.preventDefault()
       event.stopImmediatePropagation()
       this.cycle(1)
       return
     }
 
-    if (key === '-' || key === '_' || key === 'ArrowUp' || key === 'PageUp') {
+    if (key === 'ArrowUp' || key === 'PageUp') {
       event.preventDefault()
       event.stopImmediatePropagation()
       this.cycle(-1)

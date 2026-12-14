@@ -33,8 +33,9 @@ const zhCN: LocaleDefinition = {
         pointerPassthrough: '鼠标穿透',
         pointerPassthroughDesc:
           '允许触发并截图渲染部分悬浮效果（受技术所限，纯 CSS 悬浮效果无法渲染进截图）。',
-        invertPinch: '反转选择器缩放手势方向',
-        invertPinchDesc: '默认双指张开选择外层，开启后张开选择内层。',
+        invertZoom: '反转选择器缩放方向',
+        invertZoomDesc:
+          '默认滚轮向上、+ 按钮和双指张开会走向外层（直到整页）；开启后改为滚轮向下、− 按钮和双指捏合走向外层。',
         frameDepth: 'iframe深度',
         frameDepthDesc:
           '页面中存在嵌套的多层iframe时，最多处理几层iframe。层级越多，渲染时间越长。',
@@ -48,6 +49,8 @@ const zhCN: LocaleDefinition = {
         borderColorDesc: '预选元素时边框的颜色。',
         borderWidth: '边框粗细',
         borderWidthDesc: '预选元素时边框的像素宽度。',
+        crosshairWidth: '十字定位线粗细',
+        crosshairWidthDesc: '选择元素时贯穿视口的十字定位线宽度。',
         scale: '导出倍率',
         scaleDesc: '自动模式按设备像素比渲染，超出画布上限时会自动缩小。',
         scaleAuto: '自动',
@@ -86,7 +89,7 @@ const zhCN: LocaleDefinition = {
         pickTitle: '选择元素',
         pick: '滚轮或 + / − 切换层级 · Shift+滚轮 跳到可滚动层 · 拖动框选区域 · Ctrl+A 整页 · Esc 退出',
         touchPick: '轻触定位 · 双指换层 · 拖动框选',
-        touchRegion: '松开手指截取所选区域',
+        touchRegion: '松开手指完成框选',
         touchRegionReady: '已框选区域，点「截图」确认',
         region: '松开鼠标截取所选区域',
         selected: 'Ctrl+C 复制 · Ctrl+S 保存',
@@ -166,8 +169,9 @@ const zhTW: LocaleDefinition = {
         pointerPassthrough: '滑鼠穿透',
         pointerPassthroughDesc:
           '允許觸發並截圖渲染部分懸浮效果（受技術所限，純 CSS 懸浮效果無法渲染進截圖）。',
-        invertPinch: '反轉選擇器縮放手勢方向',
-        invertPinchDesc: '預設雙指張開選擇外層，開啟後張開選擇內層。',
+        invertZoom: '反轉選擇器縮放方向',
+        invertZoomDesc:
+          '預設滾輪向上、+ 按鈕和雙指張開會走向外層（直到整頁）；開啟後改為滾輪向下、− 按鈕和雙指捏合走向外層。',
         frameDepth: 'iframe深度',
         frameDepthDesc:
           '頁面中存在巢狀的多層iframe時，最多處理幾層iframe。層級越多，轉譯時間越長。',
@@ -181,6 +185,8 @@ const zhTW: LocaleDefinition = {
         borderColorDesc: '預選元素時邊框的顏色。',
         borderWidth: '邊框粗細',
         borderWidthDesc: '預選元素時邊框的像素寬度。',
+        crosshairWidth: '十字定位線粗細',
+        crosshairWidthDesc: '選取元素時貫穿視口的十字定位線寬度。',
         scale: '匯出倍率',
         scaleDesc: '自動模式依裝置像素比渲染，超出畫布上限時會自動縮小。',
         scaleAuto: '自動',
@@ -219,7 +225,7 @@ const zhTW: LocaleDefinition = {
         pickTitle: '選擇元素',
         pick: '滾輪或 + / − 切換層級 · Shift+滾輪 跳到可捲動層 · 拖曳框選區域 · Ctrl+A 整頁 · Esc 離開',
         touchPick: '輕觸定位 · 雙指換層 · 拖曳框選',
-        touchRegion: '放開手指截取所選區域',
+        touchRegion: '放開手指完成框選',
         touchRegionReady: '已框選區域，點「截圖」確認',
         region: '放開滑鼠截取所選區域',
         selected: 'Ctrl+C 複製 · Ctrl+S 儲存',
@@ -299,9 +305,9 @@ const en: LocaleDefinition = {
         pointerPassthrough: 'Mouse passthrough',
         pointerPassthroughDesc:
           'Let picking trigger hover effects, and capture the ones the page renders. Effects that exist only as CSS :hover rules cannot be rendered into the capture.',
-        invertPinch: 'Reverse picker pinch direction',
-        invertPinchDesc:
-          'By default spreading two fingers selects outer layers; turn this on to select inner layers instead.',
+        invertZoom: 'Reverse picker zoom direction',
+        invertZoomDesc:
+          'By default, rolling the wheel up, pressing +, or spreading two fingers walks toward outer layers (up to the full page). Turn this on to walk outward with wheel down, −, or pinching in instead.',
         frameDepth: 'iframe depth',
         frameDepthDesc:
           'How many levels of nested iframes to handle. Every extra level takes longer to render.',
@@ -315,6 +321,8 @@ const en: LocaleDefinition = {
         borderColorDesc: 'Color of the frame shown while picking.',
         borderWidth: 'Border width',
         borderWidthDesc: 'Frame width in pixels.',
+        crosshairWidth: 'Crosshair thickness',
+        crosshairWidthDesc: 'Width of the crosshair that spans the viewport while picking an element.',
         scale: 'Export scale',
         scaleDesc:
           'Auto uses the device pixel ratio and downscales automatically when the canvas limit is reached.',
@@ -357,7 +365,7 @@ const en: LocaleDefinition = {
         pickTitle: 'Pick an element',
         pick: 'Wheel or + / − to change layer · Shift+wheel jumps to a scroll container · Drag to select a region · Ctrl+A full page · Esc to exit',
         touchPick: 'Tap to position · Pinch to switch layer · Drag to select a region',
-        touchRegion: 'Release to capture the selected region',
+        touchRegion: 'Release to finish the region',
         touchRegionReady: 'Region selected — tap Capture to confirm',
         region: 'Release to capture the selected region',
         selected: 'Ctrl+C to copy · Ctrl+S to save',

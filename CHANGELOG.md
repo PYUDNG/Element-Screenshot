@@ -20,9 +20,15 @@ All notable changes to this project are documented here. The format follows
   200 ms of each other (and before the first one starts a region); a later finger
   is ignored. Each 20% change in finger distance is one layer step. By default
   spreading the fingers walks outward, all the way to `<html>` (the full-page
-  root), and closing walks inward. The new `picker.invertPinch` switch
-  (**Capture → Selector → Reverse picker pinch direction**) reverses this. A
-  semi-transparent chip at the top shows the depth while pinching.
+  root), and closing walks inward. The `picker.invertZoom` switch
+  (**Capture → Selector → Reverse picker zoom direction**) reverses this
+  together with the wheel and the `+` / `−` controls (`+` / wheel up / spreading
+  walk outward by default; `−` / wheel down / closing walk inward). The
+  pre-release `picker.invertPinch` value is renamed by a settings migration so a
+  saved choice survives. A semi-transparent chip at the top shows the depth while
+  pinching.
+- The picker crosshair thickness is adjustable (**Appearance → Selection frame →
+  Crosshair thickness**, `capture.crosshairWidth`, 1–8 px, default 1 px).
 - Long-press the floating button (touch or pen, 0.6 s) to open the in-page
   settings as soon as the threshold is reached, without waiting for the finger
   to lift. A ring fills while holding and the button keeps its size; the click

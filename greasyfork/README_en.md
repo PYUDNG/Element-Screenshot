@@ -21,7 +21,7 @@ Capture any element on a web page — including everything hidden inside its scr
 - **High-resolution export** — 1× / 2× / 3×. Very large pages are downscaled automatically when they exceed browser canvas limits.
 - **Faithful backgrounds** — solid colors, gradients, background images and dark themes are preserved; transparent regions no longer default to white.
 - **Leaves the page alone** — by default an interaction shield keeps hover/click effects out of the capture (turn on “mouse passthrough” when you want the page's own hover); the UI lives in Shadow DOM; rendering happens in an off-screen snapshot, so page styles and scroll positions are never touched.
-- **Configurable** — shortcut, border color/width, floating button, site rules, background mode, three UI languages, light/dark modes and an accent colour.
+- **Configurable** — shortcut, border color/width, crosshair thickness, floating button, site rules, background mode, three UI languages, light/dark modes and an accent colour.
 - **Local processing** — screenshots are not uploaded. Cross-origin images and fonts are requested through the userscript manager only when they need to be inlined.
 
 ## Screenshots
@@ -84,8 +84,8 @@ The button is draggable. Drop it within 10px of a viewport edge and it docks: ha
 | Action                 | Result                                 |
 | ---------------------- | -------------------------------------- |
 | Move the mouse         | Preview the element under the cursor   |
-| Wheel down / `+` / `↓` | Select a more deeply nested element    |
-| Wheel up / `-` / `↑`   | Select an outer element                |
+| Wheel down / `-` / `↓` | Select a more deeply nested element    |
+| Wheel up / `+` / `↑`   | Select an outer element                |
 | Click / `Enter`        | Confirm and start rendering            |
 | Press and drag (4px+)  | Select a rectangle; release to capture |
 | `Ctrl+A` / `Cmd+A`     | Capture the whole page                 |
@@ -106,7 +106,7 @@ After selection:
 ### Touch
 
 - Tap the page to position the target (no capture yet), use the `−` / `+` buttons to change layer, then tap **Capture**; **Full page** is the same as `Ctrl+A`.
-- With two fingers down at the same time, spread to walk outward (all the way to `<html>`, the whole page) and pinch to walk inward. Turn on Settings → Capture → Selector → “Reverse picker pinch direction” to flip it. A semi-transparent layer chip shows the depth while pinching.
+- With two fingers down at the same time, spread to walk outward (all the way to `<html>`, the whole page) and pinch to walk inward. Turn on Settings → Capture → Selector → “Reverse picker zoom direction” to flip it (it also reverses the wheel and `+` / `−`). A semi-transparent layer chip shows the depth while pinching.
 - One-finger drag selects a region; after you lift, the region stays selected until you tap Capture. The page does not scroll while picking, so scroll to the target first.
 - Long-press the floating button for about 0.6 s; settings open as soon as the threshold is reached (no need to lift; a ring fills around it and its size stays the same). A short tap still opens the picker, and this is the settings entry on mobile browsers.
 - Touch and mouse layouts follow the last input automatically; mouse hover + click is unchanged.
@@ -114,9 +114,9 @@ After selection:
 ### Settings
 
 - **General** — UI language, the “Advanced settings” switch (off by default; it reveals iframe depth and “Expand nested scroll areas”), and restoring defaults.
-- **Capture** — export scale, page/custom/transparent background, mouse passthrough (off by default), reverse picker pinch direction (off by default), iframe depth for picking and rendering (2 by default, advanced).
+- **Capture** — export scale, page/custom/transparent background, mouse passthrough (off by default), reverse picker zoom direction (off by default; applies to the wheel, `+` / `−` and pinch), iframe depth for picking and rendering (2 by default, advanced).
 - **Trigger** — shortcut, floating button visibility/size and dragged position.
-- **Appearance** — light/dark mode, accent color (the script UI's highlight), selection frame color and width.
+- **Appearance** — light/dark mode, accent color (the script UI's highlight), selection frame color and width, crosshair thickness.
 - **Site rules** — only run on, or exclude, specific sites. Excluded pages can still be enabled temporarily from the userscript menu.
 
 ## Known limitations

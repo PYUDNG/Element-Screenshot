@@ -121,6 +121,50 @@ describe('element picker', () => {
     picker.stop()
   })
 
+  it('walks outward with + and inward with - by default', () => {
+    const inner = document.createElement('div')
+    const outer = document.createElement('section')
+    hoisted.stack = [inner, outer]
+    const onHover = vi.fn()
+    const picker = createPicker({ onHover })
+
+    picker.start()
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: '+', cancelable: true }))
+    expect(lastHover(onHover)).toEqual({ element: outer, index: 0, total: 2 })
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: '-', cancelable: true }))
+    expect(lastHover(onHover)).toEqual({ element: inner, index: 1, total: 2 })
+    picker.stop()
+  })
+
+  it('reverses wheel and +/- zoom together when the setting is on', () => {
+    const inner = document.createElement('div')
+    const middle = document.createElement('article')
+    const outer = document.createElement('section')
+    hoisted.stack = [inner, middle, outer]
+    const onHover = vi.fn()
+    const picker = createPicker({ onHover, isZoomInverted: () => true })
+
+    picker.start()
+    expect(lastHover(onHover)).toEqual({ element: inner, index: 2, total: 3 })
+
+    // Inverted: wheel down walks outward, wheel up walks inward.
+    window.dispatchEvent(new WheelEvent('wheel', { deltaY: 100, cancelable: true }))
+    expect(lastHover(onHover)).toEqual({ element: middle, index: 1, total: 3 })
+    window.dispatchEvent(new WheelEvent('wheel', { deltaY: -100, cancelable: true }))
+    expect(lastHover(onHover)).toEqual({ element: inner, index: 2, total: 3 })
+
+    // Inverted: - walks outward, + walks inward.
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: '-', cancelable: true }))
+    expect(lastHover(onHover)).toEqual({ element: middle, index: 1, total: 3 })
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: '+', cancelable: true }))
+    expect(lastHover(onHover)).toEqual({ element: inner, index: 2, total: 3 })
+
+    // Arrow keys are layer navigation, not zoom, so they keep their meaning.
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', cancelable: true }))
+    expect(lastHover(onHover)).toEqual({ element: middle, index: 1, total: 3 })
+    picker.stop()
+  })
+
   it('jumps between scroll containers with Shift', () => {
     // getElementStack returns topmost first: icon < card < scroller < wrapper < body
     const icon = document.createElement('i')

@@ -23,7 +23,7 @@ import { frameLevels } from '../core/frame-levels'
 import { frameContentBox, frameDocument } from '../core/frame-size'
 import type { FrameSize } from '../core/frame-size'
 import { native } from '../core/native'
-import { ElementPicker, pinchLayerDelta } from '../core/picker'
+import { ElementPicker } from '../core/picker'
 import { elementTarget, expandFrameTarget, frameTargets } from '../core/pick-target'
 import type { PickTarget } from '../core/pick-target'
 import { dispatchCaptureUiKey, isPickerKey } from '../core/relay-key'
@@ -185,11 +185,12 @@ export class ShotApp implements ShotAppApi {
         this.state.pinching = active
       },
       onPinchStep: (spread) => {
-        // Default: spreading the fingers walks outward to <html>. The setting
-        // flips that, like a trackpad's natural-scrolling switch.
-        const invert = this.settings.get('picker.invertPinch') === true
-        this.picker.cycle(pinchLayerDelta(spread, invert))
+        // Default: spreading the fingers walks outward to <html>. The picker
+        // applies the shared zoom-direction setting to gestures, the wheel and
+        // the +/− controls alike.
+        this.picker.zoom(spread)
       },
+      isZoomInverted: () => this.settings.get('picker.invertZoom') === true,
       onResolveChange: (resolving) => {
         this.state.resolving = resolving
       },
@@ -363,8 +364,12 @@ export class ShotApp implements ShotAppApi {
     this.setPreviewUrl(null)
   }
 
-  cycle(delta: number): void {
-    this.picker.cycle(delta)
+  /**
+   * One zoom-button step. `outward` is that button's default direction (+ walks
+   * outward); the picker applies the reversed-direction setting.
+   */
+  zoom(outward: boolean): void {
+    this.picker.zoom(outward)
   }
 
   cycleScroll(delta: number): void {

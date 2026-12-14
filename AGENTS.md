@@ -277,14 +277,14 @@ Greasyfork 要求非压缩代码，因此用户脚本构建保持 `minify: false
 ### 触屏（未发版）
 
 - 行为看 `event.pointerType`，布局看最近一次输入（`state.input`），别用 UA 嗅探；`(any-pointer: coarse)` 只做设置面板静态尺寸。两段式：`pointerdown` 只 startDrag，**抬起时**才定位（否则双指第一根落下就改目标；同点 `keepIndex`），`click` 吞掉；触屏框选松开后是 pending（`onRegionReady`/`state.regionPending`），点「截图」才 `onRegionEnd`，桌面鼠标仍松手即截。底栏「截图」「整页」只在 `state.input==='touch'` 渲染；步进器用 3 列 grid 居中。
-- 框选一指挥动；`pointercancel` 丢弃 drag；鼠标 `endDrag` 在 `stop()` **之后** arm 500ms `suppressClick`。捏合：两指须在 200ms 内落下且第一指未动，指距 1.2 倍一步（默认张开→外层到 `<html>`，`picker.invertPinch` 反向），顶部半透明层数 chip 300ms 淡出；解析中禁用层级/截图。
+- 框选一指挥动；`pointercancel` 丢弃 drag；鼠标 `endDrag` 在 `stop()` **之后** arm 500ms `suppressClick`。捏合：两指 200ms 内落下且第一指未动，指距 1.2 倍一步（默认张开→外层到 `<html>`；`picker.invertZoom` 同时反转滚轮/`+`/`−`/捏合，`+` 默认外层），顶部 chip 300ms 淡出；解析中禁用层级/截图。
 - 长按 FAB（touch/pen，600ms，移动 >4px 取消）**到点立即** `openSettings()`；用 picker `armClickAfterRelease()` 在抬起的 pointerup 上 arm 500ms `suppressClick` 吞掉松手 click。进度环 `.es-hold-ring`。选择面 `touch-action:none`；ResultViewer 根 `touch-none`；设置面板 `main` `touch-pan-y overscroll-contain`、header/footer/backdrop `touch-none`。
 - 细节见 `docs/touch.md`。
 
 ### 设置面板结构（0.9.0 之后）
 
 - Tab：**通用（库内置）→ 截图 → 触发 → 外观 → 站点**，`createSettingsTabs()` 只给后四个。通用内是 `语言`（内置）→ `高级`（`registerGroup('general', …, 1)` 插中间，索引刻意）→ `重置`。
-- 外观：`主题`（`theme` + `ui.primary`）+ `选择框` + `层级`（`ui.zIndex`，高级）。主题字段由 **app 声明** `key: 'theme'` 即从通用搬走（库只在 `hasFieldKey('theme')` 为假时才加），内置组标题随之变成 `settings.builtin.languageGroup`。
+- 外观：`主题`（`theme` + `ui.primary`）+ `选择框`（`capture.borderWidth`、`capture.crosshairWidth`）+ `层级`（`ui.zIndex`，高级）。主题字段由 **app 声明** `key: 'theme'` 即从通用搬走，内置组标题随之变成 `settings.builtin.languageGroup`。
 - 高级门控：`isAdvanced(values)`（= `values['ui.advanced'] === true`）挂到字段 `visible`。库会丢掉全隐藏的组/全空的 Tab（搜索同样遵守），隐藏不重置值。
 - 主题色：只用语义色 `primary-*`，**别再写 `blue-*`**。`packages/settings/src/primary.css` 的 `@theme` 是静态回退，`@layer base` 的 `@supports (color: color-mix(...))` 从 `--es-primary` 混出 6 个 `--color-primary-*`（明度锚点同原来的蓝）；加色阶要改两段。
 - `--es-primary` 只写在自己的根节点：面板用 `createSettings({ variables })`（绑 `.es-root` 的 `:style`），页内 UI 用 `InPageApp.vue` 的 `.es-ui-root`。别写 `document.documentElement`。

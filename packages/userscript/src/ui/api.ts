@@ -83,7 +83,8 @@ export interface ShotAppApi {
   cancel(): void
   /** Act on a key a frame reported while our UI is open. */
   handleRelayedKey(stroke: RelayedKey): boolean
-  cycle(delta: number): void
+  /** One zoom step: `+` uses true, `−` uses false, before direction reversal. */
+  zoom(outward: boolean): void
   /** Jump to the next/previous layer that scrolls by itself. */
   cycleScroll(delta: number): void
   /** Confirm the current layer (the touch picker's capture button). */

@@ -26,6 +26,21 @@ const borderWidth = computed(() => {
   const value = props.app.settings.get('capture.borderWidth')
   return typeof value === 'number' && Number.isFinite(value) ? value : 2
 })
+const crosshairWidth = computed(() => {
+  const value = props.app.settings.get('capture.crosshairWidth')
+  return typeof value === 'number' && Number.isFinite(value)
+    ? Math.min(8, Math.max(1, Math.round(value)))
+    : 1
+})
+/** Kept pixel-aligned and centred on the cursor while the line gets thicker. */
+const crosshairVerticalStyle = computed<CSSProperties>(() => ({
+  width: `${crosshairWidth.value}px`,
+  left: `${Math.round(state.cursor.x - crosshairWidth.value / 2)}px`
+}))
+const crosshairHorizontalStyle = computed<CSSProperties>(() => ({
+  height: `${crosshairWidth.value}px`,
+  top: `${Math.round(state.cursor.y - crosshairWidth.value / 2)}px`
+}))
 const pointerPassthrough = computed(() => props.app.settings.get('capture.pointerPassthrough') === true)
 /** The picker layout follows the pointer the user is actually using. */
 const touchInput = computed(() => state.input === 'touch')
@@ -179,6 +194,24 @@ const scrollBadge = computed(() => {
 
 const canGoShallower = computed(() => (state.hover?.depth ?? 1) > 1)
 const canGoDeeper = computed(() => (state.hover?.depth ?? 1) < (state.hover?.total ?? 1))
+/**
+ * `+` normally walks outward (up to the page root); the reversed-direction
+ * setting swaps what the two buttons do, including their disabled state and
+ * accessible labels.
+ */
+const zoomInverted = computed(() => props.app.settings.get('picker.invertZoom') === true)
+const plusHint = computed(() =>
+  zoomInverted.value ? 'app.hint.deeper' : 'app.hint.shallower'
+)
+const minusHint = computed(() =>
+  zoomInverted.value ? 'app.hint.shallower' : 'app.hint.deeper'
+)
+const canZoomPlus = computed(() =>
+  zoomInverted.value ? canGoDeeper.value : canGoShallower.value
+)
+const canZoomMinus = computed(() =>
+  zoomInverted.value ? canGoShallower.value : canGoDeeper.value
+)
 </script>
 
 <template>
@@ -191,8 +224,16 @@ const canGoDeeper = computed(() => (state.hover?.depth ?? 1) < (state.hover?.tot
     />
 
     <template v-if="state.mode === 'picking' && !state.marquee">
-      <div class="fixed inset-y-0 w-px bg-primary-500/35" :style="{ left: `${state.cursor.x}px` }" />
-      <div class="fixed inset-x-0 h-px bg-primary-500/35" :style="{ top: `${state.cursor.y}px` }" />
+      <div
+        data-crosshair="vertical"
+        class="fixed inset-y-0 bg-primary-500/35"
+        :style="crosshairVerticalStyle"
+      />
+      <div
+        data-crosshair="horizontal"
+        class="fixed inset-x-0 bg-primary-500/35"
+        :style="crosshairHorizontalStyle"
+      />
     </template>
 
     <div
@@ -275,11 +316,12 @@ const canGoDeeper = computed(() => (state.hover?.depth ?? 1) < (state.hover?.tot
           <div class="flex items-center gap-1 justify-self-center">
             <button
               type="button"
+              data-zoom-step="minus"
               class="flex h-11 w-11 items-center justify-center rounded-lg border border-zinc-300 text-zinc-600 transition-colors hover:bg-zinc-100 disabled:opacity-40 dark:border-zinc-600 dark:text-zinc-300 dark:hover:bg-zinc-800"
-              :disabled="state.resolving || !canGoShallower"
-              :aria-label="t('app.hint.shallower')"
-              :title="t('app.hint.shallower')"
-              @click="app.cycle(-1)"
+              :disabled="state.resolving || !canZoomMinus"
+              :aria-label="t(minusHint)"
+              :title="t(minusHint)"
+              @click="app.zoom(false)"
             >
               <MinusIcon :size="16" />
             </button>
@@ -288,11 +330,12 @@ const canGoDeeper = computed(() => (state.hover?.depth ?? 1) < (state.hover?.tot
             </span>
             <button
               type="button"
+              data-zoom-step="plus"
               class="flex h-11 w-11 items-center justify-center rounded-lg border border-zinc-300 text-zinc-600 transition-colors hover:bg-zinc-100 disabled:opacity-40 dark:border-zinc-600 dark:text-zinc-300 dark:hover:bg-zinc-800"
-              :disabled="state.resolving || !canGoDeeper"
-              :aria-label="t('app.hint.deeper')"
-              :title="t('app.hint.deeper')"
-              @click="app.cycle(1)"
+              :disabled="state.resolving || !canZoomPlus"
+              :aria-label="t(plusHint)"
+              :title="t(plusHint)"
+              @click="app.zoom(true)"
             >
               <PlusIcon :size="16" />
             </button>
@@ -354,11 +397,12 @@ const canGoDeeper = computed(() => (state.hover?.depth ?? 1) < (state.hover?.tot
           <div class="flex items-center gap-1">
             <button
               type="button"
+              data-zoom-step="minus"
               class="flex h-6 w-6 items-center justify-center rounded border border-zinc-300 text-zinc-600 transition-colors hover:bg-zinc-100 disabled:opacity-40 dark:border-zinc-600 dark:text-zinc-300 dark:hover:bg-zinc-800"
-              :disabled="!canGoShallower"
-              :aria-label="t('app.hint.shallower')"
-              :title="t('app.hint.shallower')"
-              @click="app.cycle(-1)"
+              :disabled="!canZoomMinus"
+              :aria-label="t(minusHint)"
+              :title="t(minusHint)"
+              @click="app.zoom(false)"
             >
               <MinusIcon :size="12" />
             </button>
@@ -367,11 +411,12 @@ const canGoDeeper = computed(() => (state.hover?.depth ?? 1) < (state.hover?.tot
             </span>
             <button
               type="button"
+              data-zoom-step="plus"
               class="flex h-6 w-6 items-center justify-center rounded border border-zinc-300 text-zinc-600 transition-colors hover:bg-zinc-100 disabled:opacity-40 dark:border-zinc-600 dark:text-zinc-300 dark:hover:bg-zinc-800"
-              :disabled="!canGoDeeper"
-              :aria-label="t('app.hint.deeper')"
-              :title="t('app.hint.deeper')"
-              @click="app.cycle(1)"
+              :disabled="!canZoomPlus"
+              :aria-label="t(plusHint)"
+              :title="t(plusHint)"
+              @click="app.zoom(true)"
             >
               <PlusIcon :size="12" />
             </button>

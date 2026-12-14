@@ -42,7 +42,7 @@ function createApi(
     i18n: i18n ?? ({ t: (key: string) => key } as unknown as I18n),
     startPicker: vi.fn(),
     cancel: vi.fn(),
-    cycle: vi.fn(),
+    zoom: vi.fn(),
     cycleScroll: vi.fn(),
     confirm: vi.fn(),
     selectPage: vi.fn(),
@@ -230,8 +230,10 @@ describe('touch picker layout', () => {
 
     expect(wrapper.find('button[aria-label="app.action.capture"]').exists()).toBe(false)
     expect(wrapper.text()).not.toContain('app.hint.touchPick')
-    const shallower = wrapper.get('button[aria-label="app.hint.shallower"]')
-    expect(shallower.classes()).toContain('h-6')
+    const minus = wrapper.get('[data-zoom-step="minus"]')
+    const plus = wrapper.get('[data-zoom-step="plus"]')
+    expect(minus.classes()).toContain('h-6')
+    expect(plus.classes()).toContain('h-6')
     expect(wrapper.text()).toContain('app.hint.pick')
   })
 
@@ -247,11 +249,11 @@ describe('touch picker layout', () => {
     app.state.input = 'touch'
     await nextTick()
 
-    const shallower = wrapper.get('button[aria-label="app.hint.shallower"]')
-    const deeper = wrapper.get('button[aria-label="app.hint.deeper"]')
+    const minus = wrapper.get('[data-zoom-step="minus"]')
+    const plus = wrapper.get('[data-zoom-step="plus"]')
     const capture = wrapper.get('button[aria-label="app.action.capture"]')
-    expect(shallower.classes()).toEqual(expect.arrayContaining(['h-11', 'w-11']))
-    expect(deeper.classes()).toEqual(expect.arrayContaining(['h-11', 'w-11']))
+    expect(minus.classes()).toEqual(expect.arrayContaining(['h-11', 'w-11']))
+    expect(plus.classes()).toEqual(expect.arrayContaining(['h-11', 'w-11']))
     expect(capture.classes()).toContain('h-11')
     expect(wrapper.text()).toContain('app.hint.touchPick')
 
@@ -276,7 +278,8 @@ describe('touch picker layout', () => {
     const wrapper = mount(PickerOverlay, { props: { app } })
 
     expect(wrapper.get('button[aria-label="app.action.capture"]').attributes('disabled')).toBeDefined()
-    expect(wrapper.get('button[aria-label="app.hint.shallower"]').attributes('disabled')).toBeDefined()
+    expect(wrapper.get('[data-zoom-step="plus"]').attributes('disabled')).toBeDefined()
+    expect(wrapper.get('[data-zoom-step="minus"]').attributes('disabled')).toBeDefined()
 
     app.state.resolving = false
     app.state.hover = null
@@ -341,11 +344,91 @@ describe('touch picker layout', () => {
       box: { left: 0, top: 0, width: 768, height: 1321 }
     })
     const wrapper = mount(PickerOverlay, { props: { app } })
-    const stepper = wrapper.get('button[aria-label="app.hint.shallower"]').element.parentElement
+    const stepper = wrapper.get('[data-zoom-step="minus"]').element.parentElement
 
     expect(stepper?.className).toContain('justify-self-center')
     expect(stepper?.parentElement?.className).toContain(
       'grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]'
     )
+  })
+})
+
+describe('zoom direction controls', () => {
+  it('walks outward with + by default and inward with -', async () => {
+    const app = createApi({
+      input: 'touch',
+      hover: hover({ depth: 2, total: 3 }),
+      box: { left: 0, top: 0, width: 768, height: 1321 }
+    })
+    const wrapper = mount(PickerOverlay, { props: { app } })
+    const plus = wrapper.get('[data-zoom-step="plus"]')
+    const minus = wrapper.get('[data-zoom-step="minus"]')
+
+    expect(plus.attributes('aria-label')).toBe('app.hint.shallower')
+    expect(minus.attributes('aria-label')).toBe('app.hint.deeper')
+    expect(plus.attributes('disabled')).toBeUndefined()
+    expect(minus.attributes('disabled')).toBeUndefined()
+
+    await plus.trigger('click')
+    await minus.trigger('click')
+    expect(app.zoom).toHaveBeenNthCalledWith(1, true)
+    expect(app.zoom).toHaveBeenNthCalledWith(2, false)
+  })
+
+  it('swaps the plus/minus targets and disabled states when reversed', () => {
+    // At the outermost layer only walking inward is possible.
+    const app = createApi(
+      {
+        input: 'touch',
+        hover: hover({ depth: 1, total: 2 }),
+        box: { left: 0, top: 0, width: 768, height: 1321 }
+      },
+      undefined,
+      { 'picker.invertZoom': true }
+    )
+    const wrapper = mount(PickerOverlay, { props: { app } })
+    const plus = wrapper.get('[data-zoom-step="plus"]')
+    const minus = wrapper.get('[data-zoom-step="minus"]')
+
+    expect(plus.attributes('aria-label')).toBe('app.hint.deeper')
+    expect(minus.attributes('aria-label')).toBe('app.hint.shallower')
+    expect(plus.attributes('disabled')).toBeUndefined()
+    expect(minus.attributes('disabled')).toBeDefined()
+  })
+})
+
+describe('crosshair thickness', () => {
+  it('draws a 1px crosshair centred on the cursor by default', () => {
+    const app = createApi({
+      input: 'mouse',
+      cursor: { x: 100, y: 50 }
+    })
+    const wrapper = mount(PickerOverlay, { props: { app } })
+    const vertical = wrapper.get('[data-crosshair="vertical"]').element as HTMLElement
+    const horizontal = wrapper.get('[data-crosshair="horizontal"]').element as HTMLElement
+
+    expect(vertical.style.width).toBe('1px')
+    expect(vertical.style.left).toBe('100px')
+    expect(horizontal.style.height).toBe('1px')
+    expect(horizontal.style.top).toBe('50px')
+  })
+
+  it('honours the configured thickness and stays centred', () => {
+    const app = createApi(
+      {
+        input: 'mouse',
+        cursor: { x: 100, y: 50 }
+      },
+      undefined,
+      { 'capture.crosshairWidth': 4 }
+    )
+    const wrapper = mount(PickerOverlay, { props: { app } })
+    const vertical = wrapper.get('[data-crosshair="vertical"]').element as HTMLElement
+    const horizontal = wrapper.get('[data-crosshair="horizontal"]').element as HTMLElement
+
+    expect(vertical.style.width).toBe('4px')
+    expect(vertical.style.left).toBe('98px')
+    expect(horizontal.style.height).toBe('4px')
+    expect(horizontal.style.top).toBe('48px')
   })
 })

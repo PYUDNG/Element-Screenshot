@@ -50,7 +50,8 @@ describe('settings schema', () => {
     ])
     expect(group('appearance', 'frame').fields.map((field) => field.key)).toEqual([
       'capture.borderColor',
-      'capture.borderWidth'
+      'capture.borderWidth',
+      'capture.crosshairWidth'
     ])
     expect(group('appearance', 'layering').fields.map((field) => field.key)).toEqual(['ui.zIndex'])
   })
@@ -67,17 +68,32 @@ describe('settings schema', () => {
     })
   })
 
-  it('offers the pinch direction as a plain switch in the picker group', () => {
-    const field = group('capture', 'picker').fields.find((item) => item.key === 'picker.invertPinch')
+  it('offers the zoom direction as a plain switch in the picker group', () => {
+    const field = group('capture', 'picker').fields.find((item) => item.key === 'picker.invertZoom')
     expect(field?.type).toBe('switch')
-    expect(field).toMatchObject({ key: 'picker.invertPinch', default: false })
+    expect(field).toMatchObject({ key: 'picker.invertZoom', default: false })
     expect(field?.visible?.(basic) ?? true).toBe(true)
+  })
+
+  it('offers the crosshair thickness as a 1–8 px slider next to the frame border', () => {
+    const field = group('appearance', 'frame').fields.find(
+      (item) => item.key === 'capture.crosshairWidth'
+    )
+    expect(field).toMatchObject({
+      type: 'range',
+      key: 'capture.crosshairWidth',
+      default: 1,
+      min: 1,
+      max: 8,
+      step: 1,
+      unit: 'px'
+    })
   })
 
   it('hides the advanced fields while the switch is off', () => {
     expect(shown('capture', 'picker', basic)).toEqual([
       'capture.pointerPassthrough',
-      'picker.invertPinch'
+      'picker.invertZoom'
     ])
     expect(shown('capture', 'output', basic)).toEqual([
       'capture.scale',
@@ -91,7 +107,7 @@ describe('settings schema', () => {
   it('reveals them when the switch is on', () => {
     expect(shown('capture', 'picker', withAdvanced)).toEqual([
       'capture.pointerPassthrough',
-      'picker.invertPinch',
+      'picker.invertZoom',
       'picker.frameDepth'
     ])
     expect(shown('capture', 'output', withAdvanced)).toEqual([

@@ -55,10 +55,13 @@ iframe 合成与输入设备无关。
   当前指距；每跨一次阈值只走一步，不会一次跳多层。捏合期间忽略新的层级解析
   （`resolving` 时只更新基准）。一指先抬起就结束捏合，剩余手指直到全部抬起都
   忽略。所有 touch 的 click 都被 `touchInput` 吞掉，不选中。
-- **方向**：`pinchLayerDelta(spread, inverted)`：默认张开 = 外层，最终到
-  `<html>`（`depth 1/N`，标签出现「整页」）；捏合 = 内层。设置
-  `picker.invertPinch`（截图 → 选择器，开关文案「反转选择器缩放手势方向」，
-  默认关）反转。`+`/`−` 按钮不受这个开关影响。
+- **缩放方向**：`zoomLayerDelta(outward, inverted)` 统一处理滚轮、`+`/`−`
+  （按钮和键盘）与双指：默认 **滚轮向上 / `+` / 张开 = 外层**，最终到
+  `<html>`（`depth 1/N`，标签出现「整页」）；**滚轮向下 / `−` / 捏合 = 内层**。
+  设置 `picker.invertZoom`（截图 → 选择器，开关文案「反转选择器缩放方向」，
+  默认关）一次反转全部四者。`Shift+滚轮`（跳滚动容器）和方向键 `↑`/`↓` 是
+  导航不是缩放，不随开关反转；`+`/`−` 按钮的禁用态与无障碍标签也跟着实际
+  方向切换。`picker.invertPinch` 是未发版旧键，迁移步骤 2 改名并保留其值。
 - **反馈**：选择器顶部居中有一个 `[data-layer-chip]` 胶囊，`bg-white/70`
   （深色 `bg-zinc-900/60`），只显示 `3/6`，不拦事件；`state.pinching` 结束后
   约 300ms 淡出。位置留空时仍会显示 0/0（opacity 0）。
@@ -66,7 +69,8 @@ iframe 合成与输入设备无关。
   - 第一行：标题、44px 的 `−` / `3/6` / `+`、44px 的主按钮「截图」
     （`:disabled="state.resolving || !state.hover"`）。
   - 第二行：44px 的「整页」（`picker.selectPage()`，与 Ctrl+A 同一路径）、
-    中间一行短提示（框选时换成「松开手指截取所选区域」）、44px 的「关闭」。
+    中间一行短提示（框选拖动时「松开手指完成框选」，抬起后「已框选区域，点
+    「截图」确认」）、44px 的「关闭」。
   - 桌面布局完全不渲染「截图」和「整页」，仍使用原 24px 按钮和原有提示；
     `state.input` 在页面之间按最近一次输入自动切换。
   - 底栏 `touch-manipulation`；「整页」在解析中也可用。
@@ -122,9 +126,11 @@ iframe 合成与输入设备无关。
 - 单测：`packages/userscript/tests/picker-touch.test.ts`（轻触抬起才定位、确认、
   同点保留层级、框选等确认/取消、pending 清理、捏合步进、新捏合不改目标、晚到
   手指、解析禁用确认、方向映射、1.2 比例、长按释放 click 吞掉），
+  `tests/picker.test.ts`（滚轮/`+`/`−` 默认方向、反转后一起反向、方向键不受影响），
   `tests/fab-touch.test.ts`（到阈值立即打开/短按/拖动取消/鼠标不启用/标题提示），
   `tests/picker-overlay.test.ts`（触屏布局、居中、按钮、禁用态、pending 区域、
-  层数 chip、鼠标穿透下仍有选择面、桌面布局不变），`tests/schema.test.ts`。
+  层数 chip、鼠标穿透下仍有选择面、桌面布局不变、缩放按钮标签与禁用态随开关切换、
+  十字线粗细与居中），`tests/schema.test.ts`、`tests/migrate.test.ts`。
 - 实机验证方式（没有 Playwright touch emulation 时）：启动一个独立的
   `msedge.exe --headless=new --remote-debugging-port=… --user-data-dir=<tmp>`，
   用 CDP `Emulation.setDeviceMetricsOverride({ width: 412, height: 915,
@@ -139,9 +145,19 @@ iframe 合成与输入设备无关。
   张开到 2/4（body）后按 `+` 回到 4/4 仍是 h1；触屏框选松开后不弹结果、
   marquee 保留且「截图」可用，点确认输出 480×460（240×230 @2x）；长按
   800ms 时设置面板已在按住期间打开，松手后仍打开且 window 未收到 click；
-  反转开关持久化为 `picker.invertPinch: true` 后，捏合使 5/5 → 3/5、张开回到
+  反转开关持久化为 `picker.invertZoom: true` 后，捏合使 5/5 → 3/5、张开回到
   5/5；长按按钮仍 48×48；设置面板内容不溢出时拖动不滚背后页面（pageY 保持
   100）。
+- 缩放方向/十字线实测（headless Edge 1280×900 + playground stub）：默认选中
+  `h1`（4/4）后，滚轮向上、点 `+` 各 16 次都到 `html`（1/4、徽标「整页」），
+  滚轮向下、点 `−` 回到 `h1`；`+`/`−` 的 aria-label 分别是「选择外层元素」/
+  「选择内层元素」，最内层时 `−` 禁用。写入 `picker.invertZoom:true` 并刷新后，
+  按钮标签/禁用态互换，滚轮向下与 `−` 16 次到 `html`，滚轮向上回到 `h1`。
+  `capture.crosshairWidth:4` 时两条定位线宽高均 4px（`left = 光标x − 2`，
+  `top = 光标y − 2`）；默认 1px。迁移植入 `{version:1, value:{picker.invertPinch:true}}`
+  后存储变成 `version:2`、`picker.invertZoom:true` 且旧键消失，`+` 标签为
+  「选择内层元素」；同一页 `capture.crosshairWidth:7` 渲染为 7px。设置面板
+  截图页/外观页分别能读到「反转选择器缩放方向」「十字定位线粗细」。
 
 ## 未做与边界
 
