@@ -11,21 +11,21 @@
 - 构建产物：`packages/userscript/dist/script.user.js`（`dist/` 被 git 忽略）
 - 包管理器：pnpm 10；Node.js >= 22.12。
 
-## 当前发布状态（2026-12-14）
+## 当前发布状态（2026-12-15）
 
 - 公开名称：**Element Screenshot**
 - 仓库：<https://github.com/PYUDNG/Element-Screenshot>
-- 当前版本：`0.10.0`（z-index 设置、shadow 修复）
-- 当前 tag：`v0.10.0`（发布 2026-12-14；release 资产 = `pnpm build` 产物，628,166 B，`sha256 84066B70…`）
+- 当前版本：`0.11.0`（触屏、缩放方向、十字线）
+- 当前 tag：`v0.11.0`（发布 2026-12-15；release 资产 = `pnpm build` 产物，654,350 B，`sha256 4C481149…`）
 - Release 资产：`script.user.js`、`script.meta.js`；最新直链
   <https://github.com/PYUDNG/Element-Screenshot/releases/latest/download/script.user.js>
 - Greasyfork 的 GitHub webhook 依赖 release 资产名 **`script.user.js`**，不要改回其他文件名。
 - GitHub Actions：push / PR 跑 `ci.yml`；push `v*` tag 跑 `release.yml`，release notes 从 `CHANGELOG.md` 对应版本段落提取。
 - Greasyfork 脚本页：<https://greasyfork.org/scripts/604334>（README 安装表格已指向它）；三个 `greasyfork/README_*.md` 直链见仓库 README。平台会缓存页面内容，说明没跟上时在脚本页手动 Sync / Update description。
 
-### 0.10.0 包含什么（已发布）
+### 0.11.0 包含什么（已发布）
 
-完整清单看 `CHANGELOG.md` 的 `[0.10.0]`（z-index 设置与面板跟随、高级开关持久化、shadow 选取与帧；其余同 0.9.2），行为规则见下文各小节。先记住这四条：选择器双层框与 `scrollContainerInfo()`；iframe 视口合成 + helper 桥（协议 `/7` 密封）；`picker.frameDepth` 同时管选取与渲染（默认 2、上限 6）；版本化信封（`packages/versioned-storage` 的 `createDomain`，见 `docs/settings-migrations.md`）。
+完整清单看 `CHANGELOG.md` 的 `[0.11.0]`（触屏支持与选择器交互、缩放方向统一、十字线粗细、共享色板；其余同 0.10.0），行为规则见下文各小节。先记住这四条：选择器双层框与 `scrollContainerInfo()`；iframe 视口合成 + helper 桥（协议 `/7` 密封）；`picker.frameDepth` 同时管选取与渲染（默认 2、上限 6）；版本化信封（`packages/versioned-storage` 的 `createDomain`，见 `docs/settings-migrations.md`）。
 
 ## 文档同步规则
 
@@ -274,7 +274,7 @@ Greasyfork 要求非压缩代码，因此用户脚本构建保持 `minify: false
 - **监听提前到 document-start**：`installEarlyPickerListeners()`（`main.ts` 调用，构造实例时幂等补一次）在页面脚本之前挂 13 个 window 捕获监听，转发给当前实例的 `handleEvent()`；每个 handler 第一行 `if (!this.active) return`，所以非拾取期页面行为完全不变。这样页面在 window 捕获阶段既看不到拾取期间的点击，也没法用 `stopImmediatePropagation()` 把拾取器搞哑。`wheel` 仍在 `start()`/`stop()` 里挂摘——常驻 `passive:false` 会让所有页面的滚动都等 JS；`mousemove`/`pointermove` 必须常驻，十字线僵住和点击失灵一样糟。
 - **测试陷阱**：picker 监听在 `window` 捕获阶段且 `stopImmediatePropagation`；用例断言失败没走到 `stop()` 会留下 active 实例吞后续事件（改断言先确认 `stop()` 会执行）。
 
-### 触屏（未发版）
+### 触屏（0.11.0）
 
 - 行为看 `event.pointerType`，布局看最近一次输入（`state.input`），别用 UA 嗅探；`(any-pointer: coarse)` 只做设置面板静态尺寸。两段式：`pointerdown` 只 startDrag，**抬起时**才定位（否则双指第一根落下就改目标；同点 `keepIndex`），`click` 吞掉；触屏框选松开后是 pending（`onRegionReady`/`state.regionPending`），点「截图」才 `onRegionEnd`，桌面鼠标仍松手即截。底栏「截图」「整页」只在 `state.input==='touch'` 渲染；步进器用 3 列 grid 居中。
 - 框选一指挥动；`pointercancel` 丢弃 drag；鼠标 `endDrag` 在 `stop()` **之后** arm 500ms `suppressClick`。捏合：两指 200ms 内落下且第一指未动，指距 1.2 倍一步（默认张开→外层到 `<html>`；`picker.invertZoom` 同时反转滚轮/`+`/`−`/捏合，`+` 默认外层），顶部 chip 300ms 淡出；解析中禁用层级/截图。
@@ -447,7 +447,7 @@ Greasyfork 要求非压缩代码，因此用户脚本构建保持 `minify: false
 
 ### 下一步（按顺序）
 
-1. `0.10.0` 已发布；`main` 之后的触屏支持未发版（发版按 minor）。Greasyfork 说明没跟上就手动 Sync；发版仍走 `pnpm check` + 真实页面验证 + 文档同步。
+1. `0.11.0` 已发布；`main` 之后的新改动按 `0.11.1` 起算。Greasyfork 说明没跟上就手动 Sync；发版仍走 `pnpm check` + 真实页面验证 + 文档同步。
 
 ### 关键约束（别踩）
 

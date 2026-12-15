@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-15
+
 ### Added
 
 - Touch support for the in-page UI. The active input is chosen per pointer
